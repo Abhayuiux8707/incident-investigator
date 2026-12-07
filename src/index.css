@@ -1,0 +1,273 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ------------------------------------------------------------------ tokens
+   shadcn/ui variables. Primary = Teradata blue #3458F4, font = Inter. */
+:root {
+  --radius: 0.375rem;
+
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.21 0.02 265);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.21 0.02 265);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.21 0.02 265);
+  --primary: #3458F4;
+  --primary-foreground: #ffffff;
+  --secondary: oklch(0.965 0.004 265);
+  --secondary-foreground: oklch(0.25 0.02 265);
+  --muted: oklch(0.968 0.003 265);
+  --muted-foreground: oklch(0.5 0.02 265);
+  --accent: oklch(0.955 0.006 265);
+  --accent-foreground: oklch(0.21 0.02 265);
+  --destructive: oklch(0.577 0.215 27);
+  --border: oklch(0.915 0.006 265);
+  --input: oklch(0.89 0.008 265);
+  --ring: rgb(52 88 244 / 0.5);
+
+  /* shadcn sidebar */
+  --sidebar: oklch(0.985 0.002 260);
+  --sidebar-foreground: oklch(0.21 0.02 265);
+  --sidebar-primary: #3458F4;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: oklch(0.95 0.005 265);
+  --sidebar-accent-foreground: oklch(0.21 0.02 265);
+  --sidebar-border: oklch(0.925 0.005 265);
+  --sidebar-ring: rgb(52 88 244 / 0.5);
+
+  /* extended palette */
+  --ink2: oklch(0.38 0.02 265);
+  --faint: oklch(0.62 0.015 265);
+  --line2: oklch(0.86 0.008 265);
+  --chart-muted: oklch(0.86 0.01 265);
+  --ok: oklch(0.55 0.13 155);
+  --ok-soft: oklch(0.96 0.035 155);
+  --bad: oklch(0.56 0.19 25);
+  --bad-soft: oklch(0.965 0.02 25);
+  --warn: oklch(0.56 0.13 62);
+  --warn-soft: oklch(0.97 0.04 85);
+  --info: oklch(0.56 0.13 237);
+  --info-soft: oklch(0.965 0.02 237);
+  /* chart series (validated for colour-blind separation on white) */
+  --series-amber: #B7700F;
+  --series-teal: #0D9488;
+  --chart-1: var(--primary);
+  --chart-2: var(--series-amber);
+  --chart-3: var(--series-teal);
+  --agent: oklch(0.53 0.21 293);
+  --agent-soft: oklch(0.965 0.02 293);
+  --agent-grad: linear-gradient(115deg, #ec4899 0%, #a855f7 30%, #6366f1 55%, #3b82f6 75%, #a855f7 90%, #ec4899 100%);
+  --shadow-float: 0 1px 2px rgb(15 23 42 / 0.06), 0 8px 28px -6px rgb(15 23 42 / 0.16);
+}
+
+.dark {
+  --background: oklch(0.155 0.005 265);
+  --foreground: oklch(0.95 0.003 265);
+  --card: oklch(0.19 0.006 265);
+  --card-foreground: oklch(0.95 0.003 265);
+  --popover: oklch(0.215 0.007 265);
+  --popover-foreground: oklch(0.95 0.003 265);
+  --primary: #7B93F8;
+  --primary-foreground: #0B1240;
+  --secondary: oklch(0.25 0.006 265);
+  --secondary-foreground: oklch(0.95 0.003 265);
+  --muted: oklch(0.225 0.006 265);
+  --muted-foreground: oklch(0.7 0.015 265);
+  --accent: oklch(0.26 0.008 265);
+  --accent-foreground: oklch(0.95 0.003 265);
+  --destructive: oklch(0.66 0.19 22);
+  --border: oklch(1 0 0 / 8%);
+  --input: oklch(1 0 0 / 13%);
+  --ring: rgb(123 147 248 / 0.5);
+
+  --sidebar: oklch(0.175 0.005 265);
+  --sidebar-foreground: oklch(0.95 0.003 265);
+  --sidebar-primary: #7B93F8;
+  --sidebar-primary-foreground: #0B1240;
+  --sidebar-accent: oklch(0.25 0.006 265);
+  --sidebar-accent-foreground: oklch(0.95 0.003 265);
+  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-ring: rgb(123 147 248 / 0.5);
+
+  --ink2: oklch(0.82 0.01 265);
+  --faint: oklch(0.52 0.015 265);
+  --line2: oklch(1 0 0 / 14%);
+  --chart-muted: oklch(0.36 0.01 265);
+  --ok: oklch(0.76 0.15 158);
+  --ok-soft: oklch(0.76 0.15 158 / 12%);
+  --bad: oklch(0.72 0.16 22);
+  --bad-soft: oklch(0.72 0.16 22 / 12%);
+  --warn: oklch(0.82 0.13 75);
+  --warn-soft: oklch(0.82 0.13 75 / 12%);
+  --info: oklch(0.76 0.12 237);
+  --info-soft: oklch(0.76 0.12 237 / 12%);
+  --series-amber: #C98A1E;
+  --series-teal: #0FA596;
+  --chart-1: var(--primary);
+  --chart-2: var(--series-amber);
+  --chart-3: var(--series-teal);
+  --agent: oklch(0.76 0.14 293);
+  --agent-soft: oklch(0.76 0.14 293 / 12%);
+  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 30px -8px rgb(0 0 0 / 0.6);
+}
+
+@theme inline {
+  --font-sans: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", monospace;
+
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* workspace aliases */
+  --color-ink: var(--foreground);
+  --color-ink2: var(--ink2);
+  --color-faint: var(--faint);
+  --color-line: var(--border);
+  --color-line2: var(--line2);
+  --color-chart-muted: var(--chart-muted);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-human: var(--warn);
+  --color-human-soft: var(--warn-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-series-amber: var(--series-amber);
+  --color-series-teal: var(--series-teal);
+  --color-agent: var(--agent);
+  --color-agent-soft: var(--agent-soft);
+  --shadow-float: var(--shadow-float);
+}
+
+@layer base {
+  * { @apply border-border outline-ring/50; }
+  html, body, #root { height: 100%; }
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "tnum";
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: color-mix(in oklch, var(--agent) 25%, transparent); }
+  * { scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+}
+
+/* ------------------------------------------------------------------ agent identity
+   One animated gradient (pink → purple → blue) marks everything the assistant
+   owns. Nothing else in the product uses it. */
+@keyframes agent-flow { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@keyframes agent-spin { to { transform: rotate(360deg); } }
+
+.agent-gradient {
+  background-image: var(--agent-grad);
+  background-size: 300% 300%;
+  animation: agent-flow 9s ease-in-out infinite;
+}
+.agent-gradient[data-busy="true"] { animation-duration: 2.4s; }
+
+.agent-text {
+  background-image: var(--agent-grad);
+  background-size: 300% 300%;
+  animation: agent-flow 9s ease-in-out infinite;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* 1px gradient hairline for assistant surfaces: brand blue fading to a cool violet, static */
+.agent-border { position: relative; border-color: transparent !important; }
+.agent-border::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background-image: linear-gradient(120deg,
+    color-mix(in oklab, var(--primary) 75%, transparent) 0%,
+    color-mix(in oklab, var(--primary) 18%, transparent) 45%,
+    color-mix(in oklab, #8b7cf6 45%, transparent) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* rotating halo used while the assistant is working */
+.agent-halo { position: absolute; inset: -3px; border-radius: 9999px; overflow: hidden; }
+.agent-halo::before {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  background: conic-gradient(from 0deg, transparent 0 55%, #ec4899 70%, #a855f7 80%, #3b82f6 92%, transparent 100%);
+  animation: agent-spin 1.6s linear infinite;
+}
+
+.shimmer {
+  background: linear-gradient(90deg, transparent 0%, color-mix(in oklch, var(--agent) 14%, transparent) 50%, transparent 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+.pulse-dot { animation: pulse 1.8s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklch, currentColor 45%, transparent); } 50% { box-shadow: 0 0 0 5px transparent; } }
+
+.grid-bg {
+  background-image: radial-gradient(color-mix(in oklch, var(--foreground) 5%, transparent) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}
+
+/* Progress: the current stage carries a slow sweep, so it reads as "in progress". */
+.seg-live {
+  background: linear-gradient(90deg, transparent 0%, var(--primary) 50%, transparent 100%);
+  background-size: 200% 100%;
+  animation: seg-sweep 2.4s ease-in-out infinite;
+}
+.seg-live-bad { background-image: linear-gradient(90deg, transparent 0%, var(--bad) 50%, transparent 100%); }
+@keyframes seg-sweep { from { background-position: 150% 0 } to { background-position: -50% 0 } }
+@media (prefers-reduced-motion: reduce) { .seg-live { animation: none; background: var(--primary); opacity: .6 } }
+
+/* Option meters grow in once, from the left. */
+.meter-fill { animation: meter-grow .7s cubic-bezier(.2,.7,.2,1) both; transform-origin: left; transition: opacity .2s; }
+@keyframes meter-grow { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+@media (prefers-reduced-motion: reduce) { .meter-fill { animation: none } }

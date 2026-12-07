@@ -1,0 +1,240 @@
+import { useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { CheckCircle2, ChevronDown, Clock3, Eye, HelpCircle, Loader2, Lock, Minus, Target } from 'lucide-react'
+import { SOURCES, SOURCE_ORDER, type Cause, type CauseId, type Evidence } from '../data'
+import type { Scenario } from '../engine'
+import { Card, CardHeader, Pill, SOURCE_LABEL, STATUS_META, SourceIcon, cx } from '../ui'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+
+export function Causes({ s }: { s: Scenario }) {
+  const sorted = [...s.causes].sort((a, b) => b.confidence - a.confidence)
+  const openId = s.revealed ? (s.focusCause === null ? sorted[0]?.id : s.focusCause) : null
+  const [menu, setMenu] = useState<CauseId | null>(null)
+  const prev = useRef<Record<string, number>>({})
+  const [deltas, setDeltas] = useState<Record<string, number>>({})
+
+  useEffect(() => {
+    const h = (e: Event) => { s.clearSpot(); setMenu((e as CustomEvent).detail as CauseId) }
+    window.addEventListener('open-challenge', h)
+    return () => window.removeEventListener('open-challenge', h)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!s.revealed) { prev.current = {}; return }
+    const d: Record<string, number> = {}
+    s.causes.forEach(c => { const p = prev.current[c.id]; if (p !== undefined && p !== c.confidence) d[c.id] = c.confidence - p; prev.current[c.id] = c.confidence })
+    if (Object.keys(d).length) { setDeltas(d); const t = setTimeout(() => setDeltas({}), 9000); return () => clearTimeout(t) }
+  }, [s.causes, s.revealed])
+
+  const notes = (c: Cause): string[] => {
+    const n: string[] = []
+    if (c.id === 'infra' && s.flags.challenged) n.push('Checked again at your request')
+    if (c.id === 'infra' && s.flags.ravi === 'replied') n.push('Ravi replied')
+    if (c.id === 'promotion' && s.flags.context) n.push('Includes your input')
+    if (s.flags.disputed.includes(c.id)) n.push('Checked again at your request')
+    return n
+  }
+  const canChallenge = s.revealed && s.stage === 'findings' && !s.busy
+
+  return (
+    <Card>
+      <CardHeader
+        icon={<Target size={15} />}
+        title="Possible causes"
+        subtitle={s.revealed ? 'Ranked by how strongly the evidence supports each one. Disagree? Say so on the row.' : 'Ranking as the sources respond'}
+      />
+      <ul className="px-2 pb-2" data-spot="matrix">
+        {sorted.map((c, i) => (
+          <motion.li layout key={c.id} transition={{ type: 'spring', stiffness: 380, damping: 34 }} data-spot={`cause-${c.id}`}
+            onMouseEnter={() => s.setHighlight(c.id)} onMouseLeave={() => s.setHighlight(null)}
+            className={cx('group relative rounded-md transition-colors', openId === c.id ? 'bg-muted' : 'hover:bg-muted/60')}>
+            <div className="grid grid-cols-[22px_minmax(0,1fr)_20px] items-center gap-x-3 gap-y-2 px-3 py-3 @2xl:grid-cols-[22px_minmax(0,1fr)_auto_auto_150px_20px]">
+              <span className="font-mono text-[11px] text-muted-foreground">{s.revealed ? i + 1 : '·'}</span>
+              <button onClick={() => s.setFocusCause(openId === c.id ? ('__none' as CauseId) : c.id)} aria-expanded={openId === c.id} className="min-w-0 text-left">
+                <span className={cx('block truncate text-[13.5px] font-medium', c.status === 'ruled-out' ? 'text-muted-foreground' : 'text-foreground')}>{c.title}</span>
+                <span className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground">{c.type}{notes(c).map(n => <span key={n} className="text-warn">· {n}</span>)}</span>
+              </button>
+              <div className="order-last col-span-3 flex flex-wrap items-center gap-x-3 gap-y-2 pl-[34px] @2xl:contents">
+              <DropdownMenu open={menu === c.id} onOpenChange={o => setMenu(o ? c.id : null)}>
+                <DropdownMenuTrigger asChild>
+                  <button disabled={!canChallenge}
+                    className={cx('rounded-sm border bg-card px-2 py-0.5 text-[11.5px] text-ink2 transition hover:border-line2 hover:text-foreground disabled:hidden',
+                      menu === c.id || openId === c.id ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100')}>
+                    {i === 0 ? 'I disagree' : 'I think it’s this'}
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-[min(320px,calc(100vw-24px))]">
+                  <DropdownMenuLabel className="text-[12px] text-muted-foreground">{i === 0 ? 'What do you think it is instead?' : 'Tell the assistant'}</DropdownMenuLabel>
+                  {(i === 0 ? sorted.slice(1) : [c]).map(o => (
+                    <DropdownMenuItem key={o.id} onSelect={() => s.act('challenge-cause', o.id)} className="justify-between text-[13px]">
+                      <span>{o.title}</span><span className="font-mono text-[11px] text-muted-foreground">{o.confidence}%</span>
+                    </DropdownMenuItem>
+                  ))}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => s.act('context')} className="text-[13px]">I know something the sources don’t</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <Pill tone={STATUS_META[c.status].tone}>
+                {c.status === 'checking' && <Loader2 className="animate-spin" />}
+                {STATUS_META[c.status].label}
+              </Pill>
+              <ConfidenceBar value={c.confidence} status={c.status} delta={deltas[c.id]} />
+              </div>
+              <ChevronDown size={14} className={cx('text-muted-foreground transition-transform', openId === c.id && 'rotate-180')} />
+            </div>
+            <AnimatePresence initial={false}>
+              {openId === c.id && s.revealed && (
+                <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.22 }} className="overflow-hidden">
+                  <CauseDetail c={c} s={s} />
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </motion.li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
+
+function ConfidenceBar({ value, status, delta }: { value: number; status: Cause['status']; delta?: number }) {
+  const color = status === 'supported' ? 'bg-ok' : status === 'unverified' || status === 'not-checked' ? 'bg-warn' : status === 'partial' ? 'bg-info' : 'bg-chart-muted'
+  return (
+    <div className="relative flex min-w-[96px] flex-1 items-center gap-2 @2xl:flex-none" aria-label={`${value}% sure`}>
+      <div className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+        {status === 'checking'
+          ? <div className="shimmer absolute inset-0" />
+          : <motion.div className={cx('h-full rounded-full', color)} initial={{ width: 0 }} animate={{ width: `${value}%` }} transition={{ type: 'spring', stiffness: 120, damping: 20 }} />}
+      </div>
+      <motion.span key={value} initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="w-9 text-right font-mono text-[12px] text-foreground">
+        {status === 'checking' ? '—' : `${value}%`}
+      </motion.span>
+      <AnimatePresence>
+        {delta !== undefined && (
+          <motion.span initial={{ opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }}
+            className={cx('absolute -top-3 -right-1 rounded-sm px-1 font-mono text-[10px]', delta > 0 ? 'bg-ok-soft text-ok' : 'bg-bad-soft text-bad')}>
+            {delta > 0 ? '▲' : '▼'}{Math.abs(delta)}
+          </motion.span>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
+
+// One home for the evidence and the confidence maths: each piece of evidence shows how many
+// points it moved the confidence, and the line underneath adds them up.
+function CauseDetail({ c, s }: { c: Cause; s: Scenario }) {
+  const prior = Math.round(100 / s.causes.length)
+  const deltas = c.evidence.map(e => Math.round((e.direction === 'supports' ? 1 : e.direction === 'weakens' ? -1 : 0) * e.weight * 22))
+  const sum = deltas.reduce((a, d) => a + d, 0)
+  const norm = c.confidence - prior - sum
+  const sign = (d: number) => `${d >= 0 ? '+' : '−'}${Math.abs(d)}`
+  return (
+    <div className="space-y-4 px-3 pt-1 pb-4 @2xl:pl-[46px]">
+      <p className="max-w-[70ch] text-[13.5px] leading-relaxed text-ink2">{c.summary}</p>
+
+      {c.evidence.length > 0 ? (
+        <div data-spot="breakdown">
+          <div className="mb-2 text-[12px] font-medium text-muted-foreground">Evidence, and how much each piece moved the confidence</div>
+          <ul className="divide-y overflow-hidden rounded-md bg-card ring-1 ring-border">
+            {c.evidence.map((e, i) => <EvidenceRow key={i} e={e} delta={deltas[i]} />)}
+          </ul>
+          <p className="mt-2.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] text-muted-foreground tabular-nums">
+            <span>Starts at {prior}% ({s.causes.length} causes, equally likely)</span>
+            <span aria-hidden>·</span><span>evidence {sign(sum)}</span>
+            {norm !== 0 && <><span aria-hidden>·</span><span>weighed against the other causes {sign(norm)}</span></>}
+            <span aria-hidden>=</span><span className="font-semibold text-foreground">{c.confidence}% sure</span>
+          </p>
+        </div>
+      ) : (
+        <div className="flex items-center gap-2 rounded-md bg-warn-soft px-3 py-2.5 text-[12.5px] text-warn">
+          <Lock size={13} />No evidence yet: the source couldn’t be read.
+        </div>
+      )}
+
+      {c.wouldChange && (
+        <div className="flex gap-2.5 rounded-md bg-muted/70 px-3 py-2.5">
+          <HelpCircle size={15} className="mt-0.5 shrink-0 text-muted-foreground" />
+          <div>
+            <div className="text-[12px] font-medium text-foreground">What would prove this wrong</div>
+            <p className="mt-0.5 text-[12.5px] leading-relaxed text-ink2">{c.wouldChange}</p>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function EvidenceRow({ e, delta }: { e: Evidence; delta: number }) {
+  const [open, setOpen] = useState(false)
+  const tone = delta > 0 ? 'text-ok' : delta < 0 ? 'text-bad' : 'text-muted-foreground'
+  return (
+    <li>
+      <button onClick={() => e.detail && setOpen(o => !o)} aria-expanded={e.detail ? open : undefined}
+        className={cx('grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 px-3 py-2.5 text-left @2xl:grid-cols-[124px_minmax(0,1fr)_auto]', e.detail && 'cursor-pointer hover:bg-muted/60')}>
+        <span className="col-span-2 flex items-center gap-1.5 text-[12px] text-muted-foreground @2xl:col-span-1 @2xl:pt-px"><SourceIcon id={e.source} size={12} />{SOURCE_LABEL[e.source]}</span>
+        <span className="text-[12.5px] leading-relaxed text-foreground">{e.finding}{e.detail && <span className="ml-1.5 whitespace-nowrap text-[11.5px] font-medium text-primary">{open ? 'Hide raw data' : 'See raw data'}</span>}</span>
+        <span className={cx('text-right text-[12.5px] font-semibold tabular-nums', tone)} aria-label={`${delta >= 0 ? 'adds' : 'removes'} ${Math.abs(delta)} points`}>
+          {delta === 0 ? '±0' : `${delta > 0 ? '+' : '−'}${Math.abs(delta)}`}
+        </span>
+      </button>
+      <AnimatePresence>
+        {open && e.detail && (
+          <motion.pre initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+            className="mx-3 mb-2.5 overflow-x-auto rounded-sm bg-muted px-3 py-2 font-mono text-[11px] leading-relaxed text-ink2">
+            {e.detail.lines.map((l, i) => <div key={i} className={cx((l.includes('WARN') || l.includes('severe') || l.includes('0.68')) && 'text-warn')}>{l}</div>)}
+          </motion.pre>
+        )}
+      </AnimatePresence>
+    </li>
+  )
+}
+
+const SCOPE: Record<string, string> = {
+  monitoring: 'Precision, traffic and server speed, last 14 days',
+  registry: 'Model version, threshold and settings',
+  featureStore: 'All 42 model inputs against training data',
+  infraLog: 'Server and library changes, Sat 00:00–04:00',
+  pipelineLogs: 'Data updates and warnings, Sat 00:00–04:00',
+}
+
+// Where the assistant looked. The findings live in the evidence; this card answers
+// "what did it read, and what is it blind to?"
+export function Coverage({ s }: { s: Scenario }) {
+  const notChecked = SOURCE_ORDER.filter(id => s.sources[id] === 'timeout' || s.sources[id] === 'denied')
+  const read = SOURCE_ORDER.filter(id => s.sources[id] === 'done').length
+  const busy = SOURCE_ORDER.some(id => s.sources[id] === 'running' || s.sources[id] === 'queued')
+  return (
+    <div data-spot="coverage" className="h-full"><Card className="h-full">
+      <CardHeader icon={<Eye size={15} />} title="Where the assistant looked" subtitle="Anything it couldn’t read lowers its confidence"
+        right={notChecked.length ? <Pill tone="warn">{notChecked.length} couldn’t be read</Pill> : busy ? <Pill tone="agent"><Loader2 className="animate-spin" />{read} of 5 read</Pill> : null} />
+      <ul className="divide-y px-5 pb-3">
+        {SOURCE_ORDER.map(id => {
+          const st = s.sources[id]
+          const gap = st === 'timeout' || st === 'denied'
+          return (
+            <li key={id} className="flex items-center gap-3 py-2.5">
+              <span className="grid size-7 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"><SourceIcon id={id} size={14} /></span>
+              <div className="min-w-0 flex-1">
+                <div className="text-[13px] font-medium text-foreground">{SOURCES[id].name}</div>
+                <div className={cx('text-[12px] leading-snug', gap ? 'text-warn' : 'text-muted-foreground')}>
+                  {st === 'timeout' ? 'Didn’t respond, so it’s left out' : st === 'denied' ? 'No access, so it’s left out' : SCOPE[id]}
+                </div>
+              </div>
+              {st === 'done' && <CheckCircle2 size={15} className="shrink-0 text-ok" aria-label="Read" />}
+              {(st === 'running' || st === 'queued') && <Loader2 size={15} className="shrink-0 animate-spin text-agent" aria-label="Reading" />}
+              {st === 'timeout' && <Clock3 size={15} className="shrink-0 text-warn" aria-label="Didn’t respond" />}
+              {st === 'denied' && <Lock size={15} className="shrink-0 text-warn" aria-label="No access" />}
+            </li>
+          )
+        })}
+        <li className="flex items-center gap-3 py-2.5">
+          <span className="grid size-7 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"><SourceIcon id="user" size={14} /></span>
+          <div className="min-w-0 flex-1">
+            <div className="text-[13px] font-medium text-foreground">Business calendar</div>
+            <div className="text-[12px] leading-snug text-muted-foreground">{s.flags.context ? 'You told it about the promotion' : 'Not connected. You may know something it doesn’t.'}</div>
+          </div>
+          {s.flags.context ? <CheckCircle2 size={15} className="shrink-0 text-ok" aria-label="Added by you" /> : <Minus size={15} className="shrink-0 text-faint" aria-label="Not connected" />}
+        </li>
+      </ul>
+    </Card></div>
+  )
+}

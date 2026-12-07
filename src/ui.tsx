@@ -1,0 +1,114 @@
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import { Activity, Boxes, Database, Server, Workflow, User, MessageSquare, SplitSquareHorizontal } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button as UIButton } from '@/components/ui/button'
+import { Card as UICard, CardAction as UICardAction, CardDescription as UICardDescription, CardHeader as UICardHeader, CardTitle as UICardTitle } from '@/components/ui/card'
+import { cn } from '@/lib/utils'
+import type { CauseStatus, SourceId } from './data'
+
+// Thin wrappers over shadcn/ui so every screen shares one vocabulary.
+export const cx = cn
+
+export type Tone = 'neutral' | 'agent' | 'human' | 'ok' | 'bad' | 'warn' | 'info'
+const toneCls: Record<Tone, string> = {
+  neutral: 'bg-muted text-muted-foreground border-border',
+  agent: 'bg-agent-soft text-agent border-agent/20',
+  human: 'bg-warn-soft text-warn border-warn/25',
+  ok: 'bg-ok-soft text-ok border-ok/20',
+  bad: 'bg-bad-soft text-bad border-bad/20',
+  warn: 'bg-warn-soft text-warn border-warn/25',
+  info: 'bg-info-soft text-info border-info/20',
+}
+export function Pill({ tone = 'neutral', children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
+  return <Badge variant="outline" className={cn('h-5 border-transparent px-1.5 text-[11px] font-medium', toneCls[tone], className)}>{children}</Badge>
+}
+
+type BtnVariant = 'primary' | 'secondary' | 'ghost' | 'human' | 'danger' | 'link'
+const variantMap = { primary: 'default', human: 'default', secondary: 'outline', ghost: 'ghost', danger: 'destructive', link: 'link' } as const
+export function Button({ variant = 'secondary', size = 'md', className, ...rest }: Omit<ComponentProps<'button'>, 'size'> & { variant?: BtnVariant; size?: 'xs' | 'sm' | 'md' }) {
+  return <UIButton {...rest} variant={variantMap[variant]} size={size === 'md' ? 'default' : size} className={cn('cursor-pointer', className)} />
+}
+
+export function Card({ children, className }: { children: ReactNode; className?: string }) {
+  return <UICard className={cn('min-w-0 gap-0 rounded-lg py-0 shadow-xs', className)}>{children}</UICard>
+}
+// shadcn CardHeader / CardTitle / CardDescription / CardAction. On narrow cards the action
+// (legend, status badge) drops under the title instead of squeezing it.
+export function CardHeader({ title, subtitle, right, icon }: { title: ReactNode; subtitle?: ReactNode; right?: ReactNode; icon?: ReactNode }) {
+  return (
+    <UICardHeader className="gap-1 px-5 pt-5 pb-4 has-data-[slot=card-action]:grid-cols-1 @xl/card-header:has-data-[slot=card-action]:grid-cols-[1fr_auto]">
+      <UICardTitle className="col-start-1 flex items-center gap-2 text-[14px] leading-snug font-semibold">
+        {icon && <span className="text-muted-foreground [&_svg]:size-4">{icon}</span>}{title}
+      </UICardTitle>
+      {subtitle && <UICardDescription className="col-start-1 text-[13px] leading-relaxed">{subtitle}</UICardDescription>}
+      {right && (
+        <UICardAction className="col-start-1 row-span-1 row-start-3 mt-1.5 justify-self-start @xl/card-header:col-start-2 @xl/card-header:row-span-2 @xl/card-header:row-start-1 @xl/card-header:mt-0 @xl/card-header:justify-self-end">
+          {right}
+        </UICardAction>
+      )}
+    </UICardHeader>
+  )
+}
+
+export function SourceIcon({ id, size = 14 }: { id: SourceId | 'user' | 'ravi' | 'segment'; size?: number }) {
+  const I = { monitoring: Activity, featureStore: Database, pipelineLogs: Workflow, registry: Boxes, infraLog: Server, user: User, ravi: MessageSquare, segment: SplitSquareHorizontal }[id]
+  return <I size={size} strokeWidth={1.8} />
+}
+export const SOURCE_LABEL: Record<string, string> = {
+  monitoring: 'Monitoring', featureStore: 'Feature store', pipelineLogs: 'Pipeline logs', registry: 'Model registry', infraLog: 'Server change log', user: 'You', ravi: 'Ravi (MLOps)', segment: 'Merchant check',
+}
+
+// Plain-language verdicts. Each says what the evidence means, not how it was scored.
+export const STATUS_META: Record<CauseStatus, { label: string; tone: Tone }> = {
+  checking: { label: 'Checking', tone: 'agent' },
+  supported: { label: 'Strong evidence', tone: 'ok' },
+  partial: { label: 'Some evidence', tone: 'info' },
+  unlikely: { label: 'Unlikely', tone: 'neutral' },
+  'ruled-out': { label: 'Ruled out', tone: 'neutral' },
+  unverified: { label: 'Not confirmed', tone: 'warn' },
+  'not-checked': { label: 'Couldn’t check', tone: 'warn' },
+}
+
+export function useMedia(query: string) {
+  const [m, setM] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(query)
+    const on = () => setM(mq.matches)
+    on(); mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [query])
+  return m
+}
+
+export function useWidth<T extends HTMLElement>() {
+  const ref = useRef<T>(null)
+  const [w, setW] = useState(0)
+  // Measure before first paint so charts never render at a guessed width.
+  useLayoutEffect(() => {
+    if (!ref.current) return
+    const cs = getComputedStyle(ref.current)
+    setW(ref.current.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight))
+    const ro = new ResizeObserver(([e]) => setW(e.contentRect.width))
+    ro.observe(ref.current)
+    return () => ro.disconnect()
+  }, [])
+  return [ref, w] as const
+}
+
+// The assistant's mark: an animated pink → purple → blue orb. A rotating halo shows it is working.
+export function AgentMark({ size = 22, active = false, className }: { size?: number; active?: boolean; className?: string }) {
+  return (
+    <span className={cn('relative inline-grid shrink-0 place-items-center', className)} style={{ width: size, height: size }}>
+      {active && <span className="agent-halo" aria-hidden />}
+      <span className="agent-gradient relative grid h-full w-full place-items-center rounded-full ring-2 ring-card" data-busy={active}>
+        <svg width={size * 0.52} height={size * 0.52} viewBox="0 0 24 24" fill="none" aria-hidden>
+          <path d="M12 2.5l2.1 6.6 6.6 2.1-6.6 2.1-2.1 6.6-2.1-6.6-6.6-2.1 6.6-2.1z" fill="white" />
+        </svg>
+      </span>
+    </span>
+  )
+}
+
+export function Kbd({ children }: { children: ReactNode }) {
+  return <kbd className="rounded-sm border bg-muted px-1 font-mono text-[10px] text-muted-foreground">{children}</kbd>
+}
