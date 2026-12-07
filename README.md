@@ -2,7 +2,7 @@
 
 A prototype for the Teradata Agentic AI design challenge: an assistant that investigates an ML model incident with the data scientist who owns the model.
 
-**Live demo:** _added after deployment_
+**Live demo:** https://model-incident-investigator.vercel.app
 
 Agentic investigation for ML model incidents. Scenario: `fraud-score-v4.2` precision drops 91.1% → 83.0% over a weekend.
 
