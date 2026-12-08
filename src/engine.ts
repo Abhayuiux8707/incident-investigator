@@ -342,8 +342,8 @@ export function useScenario() {
     if (id === 'ravi') { setFlags(x => ({ ...x, ravi: 'drafting' })); return }
     if (id === 'schedule-check') {
       setFlags(x => ({ ...x, scheduled: true }))
-      log('Maya', 'Approved a scheduled check: alert if more than 5% of merchant categories are missing, every hour', 'decision')
-      log('Agent', 'Created the scheduled check merchant_category_missing (hourly, read-only)', 'write')
+      log('Maya', 'Approved a repeatable check: alert if more than 5% of merchant categories are missing, every hour', 'decision')
+      log('Agent', 'Created view fraud.v_merchant_category_missing, procedure ops.check_merchant_category() and an hourly schedule', 'write')
       return
     }
     if (id === 'ravi-cancel') { setFlags(x => ({ ...x, ravi: 'none' })); return }

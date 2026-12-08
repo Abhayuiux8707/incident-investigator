@@ -113,7 +113,7 @@ export function Timeline({ s, tz }: { s: Scenario; tz: TZ }) {
       ))}
     </defs>
   )
-  const endLabel = (v: string) => ({ value: v, position: 'right' as const, offset: 10, className: 'fill-foreground text-[12px] font-semibold tabular-nums' })
+  const endLabel = (v: string) => ({ value: v, position: 'right' as const, offset: 10, className: 'fill-foreground text-[13px] font-semibold tabular-nums' })
 
   return (
     <Card>
@@ -123,15 +123,15 @@ export function Timeline({ s, tz }: { s: Scenario; tz: TZ }) {
         subtitle={<>Precision, with every change that happened, on one time axis · {tz === 'IST' ? 'IST (UTC+5:30)' : 'UTC'}</>}
         right={
           <div className="flex items-center gap-1">
-            {zoomed && <Button variant="ghost" size="sm" onClick={() => s.clearSpot()} className="h-8 text-[12px] text-primary"><ZoomOut />Show all</Button>}
+            {zoomed && <Button variant="ghost" size="sm" onClick={() => s.clearSpot()} className="h-8 text-[13px] text-primary"><ZoomOut />Show all</Button>}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="h-8 text-[12px]"><Layers />Compare</Button>
+                <Button variant="outline" size="sm" className="h-8 text-[13px]"><Layers />Compare</Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-60">
-                <DropdownMenuLabel className="text-[12px] font-normal text-muted-foreground">Show under precision</DropdownMenuLabel>
-                <DropdownMenuCheckboxItem checked={showUnknown} onCheckedChange={v => setShowUnknown(!!v)} className="text-[13px]">Missing merchant category</DropdownMenuCheckboxItem>
-                <DropdownMenuCheckboxItem checked={showLatency} onCheckedChange={v => s.setOverlay(v ? 'latency' : null)} className="text-[13px]">Server response time</DropdownMenuCheckboxItem>
+                <DropdownMenuLabel className="text-[13px] font-normal text-muted-foreground">Show under precision</DropdownMenuLabel>
+                <DropdownMenuCheckboxItem checked={showUnknown} onCheckedChange={v => setShowUnknown(!!v)} className="text-[14px]">Missing merchant category</DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem checked={showLatency} onCheckedChange={v => s.setOverlay(v ? 'latency' : null)} className="text-[14px]">Server response time</DropdownMenuCheckboxItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -161,7 +161,7 @@ export function Timeline({ s, tz }: { s: Scenario; tz: TZ }) {
                     <span key={e.id + 'd'} title={`${e.label} · ${fmt(hourToDate(e.h), tz)}`} className={cx('absolute size-2.5 -translate-x-1/2 rounded-full ring-2 ring-card transition-transform', on && 'scale-125')}
                       style={{ left: x(e.h), top, background: KIND[e.kind] }} />
                   ))}
-                  <span className={cx('absolute whitespace-nowrap text-[11.5px] leading-none', on ? 'font-semibold text-foreground' : 'font-medium text-ink2')}
+                  <span className={cx('absolute whitespace-nowrap text-[12.5px] leading-none', on ? 'font-semibold text-foreground' : 'font-medium text-ink2')}
                     style={c.flip ? { right: `calc(100% - ${c.x - 10}px)`, top: top - 1 } : { left: c.x + 10, top: top - 1 }}>{c.label}</span>
                 </div>
               )
@@ -178,7 +178,7 @@ export function Timeline({ s, tz }: { s: Scenario; tz: TZ }) {
                 {xAxis('prec')}
                 <YAxis width={YW} domain={[80, 94]} ticks={[82, 86, 90, 94]} allowDataOverflow tickLine={false} axisLine={false} tickMargin={6} tickFormatter={v => `${v}%`} />
                 <ReferenceLine y={85} stroke="var(--bad)" strokeOpacity={0.55} strokeDasharray="3 4"
-                  label={{ value: 'Alert below 85%', position: 'insideBottomRight', offset: 6, className: 'fill-muted-foreground text-[11px]' }} />
+                  label={{ value: 'Alert below 85%', position: 'insideBottomRight', offset: 6, className: 'fill-muted-foreground text-[12px]' }} />
                 {eventLines}
                 <ChartTooltip cursor={{ stroke: 'var(--foreground)', strokeOpacity: 0.2 }} isAnimationActive={false} wrapperStyle={{ zIndex: 30 }}
                   content={(p: TooltipContentProps<ValueType, NameType>) => (
@@ -265,7 +265,7 @@ function Panel({ label, color, spot, children }: { label: string; color: string;
 
 function PanelLabel({ label, color }: { label: string; color: string }) {
   return (
-    <div className="mb-1 flex items-center gap-2 text-[12px] font-medium text-ink2" style={{ paddingLeft: YW }}>
+    <div className="mb-1 flex items-center gap-2 text-[13px] font-medium text-ink2" style={{ paddingLeft: YW }}>
       <i className="size-2.5 rounded-[3px]" style={{ background: color }} />{label}
     </div>
   )
@@ -333,7 +333,7 @@ function Bracket({ x1, x2, top, label, muted }: { x1: number; x2: number; top: n
       <span className={cx('relative h-2 border-x-[1.5px] border-current', muted ? 'text-muted-foreground' : 'text-foreground')} style={{ width: Math.max(2, x2 - x1) }}>
         <span className="absolute inset-x-0 top-1/2 h-[1.5px] -translate-y-1/2 bg-current" />
       </span>
-      <span className="ml-1.5 rounded-full border bg-popover px-2 py-0.5 text-[11px] font-semibold leading-none text-foreground tabular-nums">{label}</span>
+      <span className="ml-1.5 rounded-full border bg-popover px-2 py-0.5 text-[12px] font-semibold leading-none text-foreground tabular-nums">{label}</span>
     </div>
   )
 }

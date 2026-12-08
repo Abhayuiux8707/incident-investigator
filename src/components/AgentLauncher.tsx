@@ -41,14 +41,14 @@ export function AgentLauncher({ s }: { s: Scenario }) {
                 <Button size="sm" variant="ghost" className="size-7 p-0 text-muted-foreground" onClick={s.dismissNudge} aria-label="Dismiss" title="Dismiss"><X className="size-3.5" /></Button>
               </div>
             </div>
-            {n.body && <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">{n.body}</p>}
+            {n.body && <p className="mt-1.5 text-[14px] leading-relaxed text-muted-foreground">{n.body}</p>}
             {(n.actions.length > 0 || n.spot) && (
               <div className="mt-3.5 flex flex-wrap gap-2">
                 {n.actions.map((a, i) => (
-                  <Button key={a.id + (a.payload ?? '')} size="sm" variant={i === 0 ? 'primary' : 'secondary'} className="h-8 text-[12.5px]" onClick={() => s.act(a.id, a.payload)}>{a.label}</Button>
+                  <Button key={a.id + (a.payload ?? '')} size="sm" variant={i === 0 ? 'primary' : 'secondary'} className="h-8 text-[13.5px]" onClick={() => s.act(a.id, a.payload)}>{a.label}</Button>
                 ))}
                 {n.spot && !n.actions.some(a => a.id === 'tour') && (
-                  <Button size="sm" variant="ghost" className="h-8 text-[12.5px]" onClick={() => s.act('show', n.spot)}><Eye />Show me</Button>
+                  <Button size="sm" variant="ghost" className="h-8 text-[13.5px]" onClick={() => s.act('show', n.spot)}><Eye />Show me</Button>
                 )}
               </div>
             )}
@@ -60,7 +60,7 @@ export function AgentLauncher({ s }: { s: Scenario }) {
         <AnimatePresence>
           {status && !n && (
             <motion.button initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 8 }} onClick={() => s.setPanelOpen(true)}
-              className="relative overflow-hidden rounded-md border bg-popover px-3 py-1.5 text-[12px] text-ink2 shadow-float">
+              className="relative overflow-hidden rounded-md border bg-popover px-3 py-1.5 text-[13px] text-ink2 shadow-float">
               <span className="shimmer absolute inset-0" />
               <span className="relative">{status}</span>
             </motion.button>
@@ -71,7 +71,7 @@ export function AgentLauncher({ s }: { s: Scenario }) {
           <AgentMark size={52} active={!!s.busy} />
           {s.unread > 0 && (
             <motion.span key={s.unread} initial={{ scale: 0.5 }} animate={{ scale: 1 }}
-              className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-bad px-1 text-[11px] font-semibold text-white ring-2 ring-background">
+              className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-bad px-1 text-[12px] font-semibold text-white ring-2 ring-background">
               {s.unread}
             </motion.span>
           )}

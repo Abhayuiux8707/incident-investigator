@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowUp, Check, CheckCircle2, ChevronDown, Clock3, Eye, Lock, Mic, X, RotateCcw, Square } from 'lucide-react'
 import { SOURCES, SOURCE_ORDER, fmt, type TZ } from '../data'
 import { clockDate, type Msg, type Scenario } from '../engine'
-import { AgentMark, Button, SourceIcon, cx } from '../ui'
+import { EXPAND, AgentMark, Button, SourceIcon, cx } from '../ui'
 import { Message, MessageAvatar, MessageContent, MessageGroup, MessageHeader } from '@/components/ui/message'
 import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Marker, MarkerContent, MarkerIcon } from '@/components/ui/marker'
@@ -18,7 +18,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 // Message + Bubble for what people say, Marker for what the assistant did.
 export function AgentPanel({ s, tz }: { s: Scenario; tz: TZ }) {
   const scroller = useRef<HTMLDivElement>(null)
-  const [planOpen, setPlanOpen] = useState(true)
+  const [planOpen, setPlanOpen] = useState(false)
   const [text, setText] = useState('')
 
   useEffect(() => {
@@ -55,7 +55,7 @@ export function AgentPanel({ s, tz }: { s: Scenario; tz: TZ }) {
         </button>
         <AnimatePresence initial={false}>
           {planOpen && (
-            <motion.div initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }} className="overflow-hidden">
+            <motion.div {...EXPAND} className="overflow-hidden">
               <ItemGroup className="gap-0.5 px-2 pb-2">
                 {SOURCE_ORDER.map(id => {
                   const st = s.sources[id]
@@ -65,7 +65,7 @@ export function AgentPanel({ s, tz }: { s: Scenario; tz: TZ }) {
                       <ItemMedia className="relative text-muted-foreground"><SourceIcon id={id} size={14} /></ItemMedia>
                       <ItemContent className="relative min-w-0 gap-0">
                         <ItemTitle className="text-xs">{SOURCES[id].name}</ItemTitle>
-                        <ItemDescription className="truncate text-[11px]" title={SOURCES[id].query}>{SOURCES[id].query}</ItemDescription>
+                        <ItemDescription className="truncate text-[12px]" title={SOURCES[id].query}>{SOURCES[id].query}</ItemDescription>
                       </ItemContent>
                       <ItemActions className="relative">
                         {st === 'running' && <Spinner className="size-3.5 text-agent" />}
@@ -112,7 +112,7 @@ export function AgentPanel({ s, tz }: { s: Scenario; tz: TZ }) {
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} />
           <InputGroupAddon align="block-end" className="justify-between">
             {voice.on
-              ? <span className="flex items-center gap-1.5 text-[11px] font-medium text-bad" aria-live="polite"><span className="voice-bars flex h-3 items-center gap-[2px]"><span /><span /><span /><span /></span>Listening… tap the mic to stop</span>
+              ? <span className="flex items-center gap-1.5 text-[12px] font-medium text-bad" aria-live="polite"><span className="voice-bars flex h-3 items-center gap-[2px]"><span /><span /><span /><span /></span>Listening… tap the mic to stop</span>
               : <span />}
             <span className="flex items-center gap-1">
             <InputGroupButton size="icon-xs" variant={voice.on ? 'destructive' : 'ghost'} className={cx('rounded-md', voice.on && 'mic-live')}
@@ -141,8 +141,8 @@ function FeedItem({ m, tz, s, live }: { m: Msg; tz: TZ; s: Scenario; live: boole
             {m.tone === 'warn' ? <RotateCcw className="size-2.5 text-warn" aria-label="Corrected" /> : <Check className="size-2.5 text-muted-foreground" />}
           </MarkerIcon>
           <MarkerContent className="flex-1 leading-snug">{m.text}</MarkerContent>
-          {m.spot && <button onClick={() => s.act('show', m.spot)} className="flex shrink-0 items-center gap-1 text-[11px] font-medium text-primary hover:underline"><Eye className="size-3" />Show</button>}
-          <span className="shrink-0 font-mono text-[10.5px] text-faint">{time}</span>
+          {m.spot && <button onClick={() => s.act('show', m.spot)} className="flex shrink-0 items-center gap-1 text-[12px] font-medium text-primary hover:underline"><Eye className="size-3" />Show</button>}
+          <span className="shrink-0 font-mono text-[12px] text-faint">{time}</span>
         </Marker>
       </motion.div>
     )
@@ -157,8 +157,8 @@ function FeedItem({ m, tz, s, live }: { m: Msg; tz: TZ; s: Scenario; live: boole
       <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
         <Message align="end">
           <MessageContent>
-            <Bubble variant="tinted" align="end"><BubbleContent className="text-[13px]">{m.text}</BubbleContent></Bubble>
-            <div className="px-1 text-right text-[11px] text-muted-foreground">You · {time}</div>
+            <Bubble variant="tinted" align="end"><BubbleContent className="text-[14px]">{m.text}</BubbleContent></Bubble>
+            <div className="px-1 text-right text-[12px] text-muted-foreground">You · {time}</div>
           </MessageContent>
         </Message>
       </motion.div>
@@ -172,13 +172,13 @@ function FeedItem({ m, tz, s, live }: { m: Msg; tz: TZ; s: Scenario; live: boole
       <Message>
         <MessageAvatar className="min-w-0 self-start bg-transparent">
           {isRavi
-            ? <Avatar className="size-6"><AvatarFallback className="text-[10px] font-semibold">RM</AvatarFallback></Avatar>
+            ? <Avatar className="size-6"><AvatarFallback className="text-[11px] font-semibold">RM</AvatarFallback></Avatar>
             : <AgentMark size={24} />}
         </MessageAvatar>
         <MessageContent className="gap-2">
           <MessageHeader className="px-0">{isRavi ? 'Ravi Menon · MLOps' : 'Assistant'} · {time}</MessageHeader>
           <Bubble variant={isRavi ? 'muted' : 'outline'} className="max-w-full">
-            <BubbleContent className={cx('w-full rounded-lg px-3.5 py-3 text-[13px] shadow-xs',
+            <BubbleContent className={cx('w-full rounded-lg px-3.5 py-3 text-[14px] shadow-xs',
               tone === 'warn' && 'border-l-2 border-l-warn', tone === 'bad' && 'border-l-2 border-l-bad', tone === 'ok' && 'border-l-2 border-l-ok')}>
               {m.headline && <div className="mb-1 font-semibold text-foreground">{m.headline}</div>}
               <p className={cx(m.headline ? 'text-ink2' : 'text-foreground')}>{m.text}</p>
@@ -187,11 +187,11 @@ function FeedItem({ m, tz, s, live }: { m: Msg; tz: TZ; s: Scenario; live: boole
                   {m.bulletsLabel && <div className="mb-1.5 text-xs font-medium text-muted-foreground">{m.bulletsLabel}</div>}
                   <ul className="space-y-2">
                     {m.bullets.map((b, i) => typeof b === 'string'
-                      ? <li key={i} className="flex gap-2 text-[12.5px] text-ink2"><span className="mt-[7px] size-1 shrink-0 rounded-full bg-faint" />{b}</li>
+                      ? <li key={i} className="flex gap-2 text-[13.5px] text-ink2"><span className="mt-[7px] size-1 shrink-0 rounded-full bg-faint" />{b}</li>
                       : <li key={i}>
-                          <button onClick={() => s.act('show', b.spot)} className="group/b flex w-full gap-2 text-left text-[12.5px] text-ink2 transition hover:text-foreground">
+                          <button onClick={() => s.act('show', b.spot)} className="group/b flex w-full gap-2 text-left text-[13.5px] text-ink2 transition hover:text-foreground">
                             <span className="mt-[7px] size-1 shrink-0 rounded-full bg-agent" />
-                            <span className="flex-1">{b.t} <span className="whitespace-nowrap text-[11.5px] font-medium text-primary group-hover/b:underline"><Eye className="mb-px inline size-3" /> Show me</span></span>
+                            <span className="flex-1">{b.t} <span className="whitespace-nowrap text-[12.5px] font-medium text-primary group-hover/b:underline"><Eye className="mb-px inline size-3" /> Show me</span></span>
                           </button>
                         </li>)}
                   </ul>

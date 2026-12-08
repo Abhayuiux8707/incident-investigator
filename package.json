@@ -1,6 +1,6 @@
 {
   "name": "incident-investigator",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Agentic AI prototype: an assistant that investigates an ML model incident (Recognize → Reason → Recommend) and acts only with human approval.",
   "private": true,
   "type": "module",

@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { Activity, AlertOctagon, CalendarClock, CheckCircle2, Circle, Copy, Database, Download, FileText, ListChecks, Loader2, RotateCcw, ScrollText, Timer } from 'lucide-react'
+import { Activity, AlertOctagon, CalendarClock, CheckCircle2, Circle, Copy, Database, Download, FileText, ListChecks, Loader2, RotateCcw, ScrollText, Timer, Clock3, UserCheck } from 'lucide-react'
 import { fmt, SCHEDULED_CHECK, SOURCE_ORDER, type TZ } from '../data'
 import { clockDate, type Scenario } from '../engine'
 import { RecoveryArea } from './charts'
 import { QueryBlock, download } from './Query'
-import { Button, Card, CardHeader, Pill, cx } from '../ui'
+import { Expand, Button, Card, CardHeader, Pill, cx } from '../ui'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
@@ -18,7 +18,7 @@ export function Execution({ s }: { s: Scenario }) {
         <CardHeader icon={<ListChecks size={15} />} title="Applying the fix" subtitle={`Approved by you · ${last.option.title}`} />
         <ol className="space-y-1 px-5 pb-5">
           {s.exec.map((st, i) => (
-            <li key={i} className="flex items-start gap-3 py-1.5 text-[13px]">
+            <li key={i} className="flex items-start gap-3 py-1.5 text-[14px]">
               {st.state === 'done' ? <CheckCircle2 size={15} className="mt-0.5 text-ok" /> : st.state === 'running' ? <Loader2 size={15} className="mt-0.5 animate-spin text-agent" /> : <Circle size={15} className="mt-0.5 text-faint" />}
               <span className={cx(st.state === 'pending' ? 'text-muted-foreground' : 'text-foreground')}>{st.label}</span>
             </li>
@@ -31,7 +31,7 @@ export function Execution({ s }: { s: Scenario }) {
         <RecoveryArea points={s.recovery} target={target} bad={s.stage === 'reopened'} />
         {s.stage === 'reopened' && (
           <div className="mx-5 mb-5 flex flex-wrap items-center justify-between gap-3 rounded-md bg-bad-soft px-4 py-3">
-            <p className="text-[13px] leading-relaxed text-foreground">Precision stayed at <b className="text-bad">84.2%</b>. The assistant estimated 90.1%, so its diagnosis was incomplete.</p>
+            <p className="text-[14px] leading-relaxed text-foreground">Precision stayed at <b className="text-bad">84.2%</b>. The assistant estimated 90.1%, so its diagnosis was incomplete.</p>
             <Button variant="secondary" size="sm" onClick={() => s.act('reinvestigate')}><RotateCcw />Re-open</Button>
           </div>
         )}
@@ -61,19 +61,20 @@ export function Resolution({ s, tz }: { s: Scenario; tz: TZ }) {
         <div className="px-5 py-5">
           <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
             <div className="min-w-0">
-              <div className="flex items-center gap-2 text-[12.5px] font-medium text-ok"><CheckCircle2 size={15} />{closed ? 'Closed' : 'Resolved'}</div>
+              <div className="flex items-center gap-2 text-[13.5px] font-medium text-ok"><CheckCircle2 size={15} />{closed ? 'Closed' : 'Resolved'}</div>
               <h2 className="mt-1.5 text-[20px] font-semibold tracking-tight">{closed ? 'Closed without an immediate fix' : <>Precision is back to <span className="text-ok tabular-nums">{final.toFixed(1)}%</span><span className="text-muted-foreground font-normal"> from 83.0%</span></>}</h2>
-              <p className="mt-1 max-w-[72ch] text-[13.5px] text-ink2"><span className="font-medium text-foreground">Cause: {cause.title.toLowerCase()}.</span> {cause.summary}</p>
+              <p className="mt-1 max-w-[72ch] text-[15px] text-ink2"><span className="font-medium text-foreground">Cause: {cause.title.toLowerCase()}.</span> {cause.summary}</p>
             </div>
-            <Button variant="secondary" onClick={() => setReport(true)}><FileText />Incident report</Button>
+            <Button onClick={() => setReport(true)} className="border-transparent bg-primary/10 text-primary shadow-none hover:bg-primary/15 hover:text-primary"><FileText />Incident report</Button>
           </div>
-          <dl className="mt-5 grid grid-cols-1 gap-x-8 gap-y-4 border-t pt-4 @lg:grid-cols-3">
-            <Big k="Alert to decision" v={`${minutes} min`} sub="usually about 4 hours, across 4 tools" />
-            <Big k="Sources checked" v={`${readCount} of ${SOURCE_ORDER.length}`} sub={s.flags.context ? 'read-only, plus your input' : 'read-only'} />
-            <Big k="Your decisions" v={`${decisionCount}`} sub={decisions.join(' · ')} />
-          </dl>
         </div>
       </Card>
+
+      <dl className="grid grid-cols-1 gap-4 @3xl:grid-cols-3">
+        <Big icon={<Clock3 />} k="Alert to decision" v={`${minutes} min`} sub="Usually about 4 hours, across 4 tools" />
+        <Big icon={<Database />} k="Sources checked" v={`${readCount} of ${SOURCE_ORDER.length}`} sub={s.flags.context ? 'Read-only, plus your input' : 'All read-only'} />
+        <Big icon={<UserCheck />} k="Your decisions" v={`${decisionCount}`} sub={decisions.join(' · ').replace(/^./, c => c.toUpperCase())} />
+      </dl>
 
       <div className="grid grid-cols-1 gap-4 @4xl:grid-cols-2">
         <Card>
@@ -87,18 +88,27 @@ export function Resolution({ s, tz }: { s: Scenario; tz: TZ }) {
           </ul>
         </Card>
         <Card>
-          <CardHeader icon={<ScrollText size={15} />} title="Decision record" subtitle="What was approved, and why" />
+          <CardHeader icon={<ScrollText size={15} />} title="Decision record" subtitle="What was approved, by whom, and how it turned out" />
           <ul className="divide-y px-5 pb-3">
-            {s.approved.map((a, i) => (
-              <li key={i} className="py-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[13.5px] font-medium">{a.option.title}</span>
-                  {a.overrode ? <Pill tone="warn">Your call</Pill> : <Pill tone="agent">As recommended</Pill>}
-                </div>
-                <p className="mt-1 text-[12.5px] text-muted-foreground">{a.rationale || 'No reason added.'}</p>
-              </li>
-            ))}
-            {s.flags.challenged && <li className="py-2.5 text-[12.5px] text-muted-foreground">You questioned the server upgrade. The assistant checked again, and the check is on record.</li>}
+            {s.approved.map((a, i) => {
+              const now = s.recovery.at(-1)
+              return (
+                <li key={i} className="py-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[15px] font-medium">{a.option.title}</span>
+                    {a.overrode ? <Pill tone="warn">Your call</Pill> : <Pill tone="agent">As recommended</Pill>}
+                  </div>
+                  <dl className="mt-3 grid grid-cols-[130px_minmax(0,1fr)] gap-x-4 gap-y-2 text-[14px]">
+                    <dt className="text-muted-foreground">Approved by</dt><dd className="text-foreground">Maya, Data Scientist</dd>
+                    <dt className="text-muted-foreground">Expected</dt><dd className="text-foreground tabular-nums">Precision ≈{a.option.precision.toFixed(1)}%</dd>
+                    {now !== undefined && <><dt className="text-muted-foreground">Result</dt><dd className="text-ok tabular-nums">Precision {now.toFixed(1)}%</dd></>}
+                    <dt className="text-muted-foreground">To undo</dt><dd className="text-foreground">{a.option.rollback}</dd>
+                    <dt className="text-muted-foreground">Reason</dt><dd className={a.rationale ? 'text-foreground' : 'text-muted-foreground'}>{a.rationale || 'Not needed. This was the recommended option.'}</dd>
+                  </dl>
+                </li>
+              )
+            })}
+            {s.flags.challenged && <li className="py-2.5 text-[13.5px] text-muted-foreground">You questioned the server upgrade. The assistant checked again, and the check is on record.</li>}
           </ul>
         </Card>
       </div>
@@ -107,13 +117,19 @@ export function Resolution({ s, tz }: { s: Scenario; tz: TZ }) {
   )
 }
 
-function Big({ k, v, sub }: { k: string; v: string; sub: string }) {
+// Same card shape as the Overview summary cards: icon tile, label, number, one line of context.
+function Big({ icon, k, v, sub }: { icon: React.ReactNode; k: string; v: string; sub: string }) {
   return (
-    <div className="min-w-0">
-      <dt className="text-[12px] text-muted-foreground">{k}</dt>
-      <dd className="mt-0.5 text-[22px] font-semibold leading-tight tracking-tight tabular-nums text-foreground">{v}</dd>
-      <dd className="mt-0.5 text-[12px] text-muted-foreground">{sub}</dd>
-    </div>
+    <Card className="px-5 py-5">
+      <div className="flex items-center gap-3">
+        <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary [&>svg]:size-6">{icon}</span>
+        <div className="min-w-0">
+          <dt className="text-[14px] leading-5 font-medium text-ink2">{k}</dt>
+          <dd className="text-[24px] leading-7 font-semibold tracking-tight tabular-nums text-foreground">{v}</dd>
+        </div>
+      </div>
+      <dd className="mt-3 text-[14px] text-muted-foreground">{sub}</dd>
+    </Card>
   )
 }
 // The assistant offers to keep watching for this exact failure. Nothing is created until Maya approves.
@@ -124,8 +140,13 @@ function ScheduledCheck({ s }: { s: Scenario }) {
     <div className="mx-5 mb-1 rounded-lg bg-muted/70 p-3.5">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1 basis-56">
-          <div className="flex items-center gap-2 text-[13px] font-medium text-foreground"><CalendarClock size={14} className="text-agent" />Make this a scheduled check</div>
-          <p className="mt-1 text-[12.5px] leading-relaxed text-ink2">Alert you if more than 5% of merchant categories are missing. Checked every hour, inside Teradata.</p>
+          <div className="flex items-center gap-2 text-[14px] font-medium text-foreground"><CalendarClock size={14} className="text-agent" />Make this check repeatable</div>
+          <p className="mt-1 text-[13.5px] leading-relaxed text-ink2">Alert you if more than 5% of merchant categories go missing again. Runs every hour, inside Teradata.</p>
+          <ul className="mt-2.5 space-y-1.5 text-[13.5px] text-ink2">
+            {[['A reusable view', 'fraud.v_merchant_category_missing'], ['A procedure anyone can call', 'ops.check_merchant_category()'], ['An hourly schedule', 'alerts the model owner']].map(([k, v]) => (
+              <li key={k} className="flex flex-wrap items-baseline gap-x-2"><span className="text-foreground">{k}</span><span className="text-muted-foreground">{v}</span></li>
+            ))}
+          </ul>
         </div>
         {done
           ? <Pill tone="ok"><CheckCircle2 />Running hourly</Pill>
@@ -134,7 +155,7 @@ function ScheduledCheck({ s }: { s: Scenario }) {
               <Button size="sm" variant="primary" onClick={() => s.act('schedule-check')}>Approve</Button>
             </div>}
       </div>
-      {sql && !done && <div className="mt-3"><QueryBlock q={SCHEDULED_CHECK} file="merchant_category_missing.sql" className="bg-card" /></div>}
+      <Expand open={sql && !done}><div className="pt-3"><QueryBlock q={SCHEDULED_CHECK} file="check_merchant_category.sql" className="bg-card" /></div></Expand>
     </div>
   )
 }
@@ -142,7 +163,7 @@ function ScheduledCheck({ s }: { s: Scenario }) {
 function FollowUp({ who, what, tag }: { who: string; what: string; tag: string }) {
   return (
     <li className="flex items-center justify-between gap-3 py-2.5">
-      <div><div className="text-[13px] text-foreground">{what}</div><div className="text-[11.5px] text-muted-foreground">{who}</div></div>
+      <div><div className="text-[14px] text-foreground">{what}</div><div className="text-[12.5px] text-muted-foreground">{who}</div></div>
       <Pill tone={tag === 'Scheduled' ? 'ok' : tag.startsWith('Needs') ? 'warn' : 'neutral'}>{tag}</Pill>
     </li>
   )
@@ -152,7 +173,7 @@ const KIND_LABEL = { read: 'Read', decision: 'Decision', write: 'Change', note: 
 export function AuditTable({ s, tz, compact }: { s: Scenario; tz: TZ; compact?: boolean }) {
   const list = (
     <div className={cx(!compact && 'px-3 pb-3')}>
-      <Table className="text-[13px]">
+      <Table className="text-[14px]">
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead className="w-14 text-xs text-muted-foreground">Time</TableHead>
@@ -164,7 +185,7 @@ export function AuditTable({ s, tz, compact }: { s: Scenario; tz: TZ; compact?: 
         <TableBody>
           {s.audit.map(a => (
             <TableRow key={a.id}>
-              <TableCell className="py-2 align-top font-mono text-[11.5px] text-muted-foreground">{fmt(clockDate(a.at), tz, false)}</TableCell>
+              <TableCell className="py-2 align-top font-mono text-[12.5px] text-muted-foreground">{fmt(clockDate(a.at), tz, false)}</TableCell>
               <TableCell className="py-2 align-top">
                 <span className={cx('text-xs font-medium', a.actor === 'Maya' ? 'text-warn' : a.actor === 'Agent' ? 'text-agent' : 'text-muted-foreground')}>{a.actor === 'Agent' ? 'Assistant' : a.actor === 'Maya' ? 'You' : a.actor}</span>
               </TableCell>
@@ -229,7 +250,7 @@ function Report({ open, onClose, s, tz }: { open: boolean; onClose: () => void; 
     <Dialog open={open} onOpenChange={o => !o && onClose()}>
       <DialogContent className="sm:max-w-[680px]">
         <DialogHeader><DialogTitle className="flex items-center gap-2"><FileText size={16} />Incident report · draft</DialogTitle></DialogHeader>
-        <pre className="max-h-[60vh] overflow-y-auto rounded-md border bg-muted px-4 py-3 font-mono text-[12px] leading-relaxed whitespace-pre-wrap text-foreground">{text}</pre>
+        <pre className="max-h-[60vh] overflow-y-auto rounded-md border bg-muted px-4 py-3 font-mono text-[13px] leading-relaxed whitespace-pre-wrap text-foreground">{text}</pre>
         <DialogFooter>
           <Button variant="ghost" className="sm:mr-auto" onClick={() => download('INC-2041-queries.sql', queries)}><Database />Download SQL</Button>
           <Button variant="secondary" onClick={() => { navigator.clipboard?.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500) }}><Copy />{copied ? 'Copied' : 'Copy'}</Button>

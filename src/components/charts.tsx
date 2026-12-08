@@ -32,7 +32,7 @@ export function DriftBars({ ready }: { ready: boolean }) {
         <XAxis dataKey="name" hide />
         <YAxis width={42} domain={[0, 0.45]} ticks={[0, 0.1, 0.25, 0.4]} interval={0} {...tickProps} tickFormatter={v => (v === 0 ? '0' : v.toFixed(2))} />
         <ReferenceLine y={0.25} stroke="var(--bad)" strokeOpacity={0.5} strokeDasharray="3 4"
-          label={{ value: 'Big change above 0.25', position: 'insideTopRight', offset: 6, className: 'fill-muted-foreground text-[11px]' }} />
+          label={{ value: 'Big change above 0.25', position: 'insideTopRight', offset: 6, className: 'fill-muted-foreground text-[12px]' }} />
         {ready && (
           <ChartTooltip cursor={{ fill: 'var(--muted)', fillOpacity: 0.6 }}
             content={<ChartTooltipContent indicator="line" labelClassName="font-mono" formatter={(v, _n, item) => (
@@ -52,8 +52,8 @@ export function DriftBars({ ready }: { ready: boolean }) {
               return (
                 <g className="pointer-events-none">
                   <line x1={lx} x2={lx + 14} y1={y + 4} y2={y + 4} stroke="var(--muted-foreground)" strokeOpacity={0.6} />
-                  <text x={lx + 20} y={y + 8} className="fill-foreground text-[12px] font-semibold">Merchant category <tspan className="fill-muted-foreground font-normal">· 0.41</tspan></text>
-                  <text x={lx + 20} y={y + 24} className="fill-muted-foreground text-[11px]">The other 41 inputs all stayed below 0.10</text>
+                  <text x={lx + 20} y={y + 8} className="fill-foreground text-[13px] font-semibold">Merchant category <tspan className="fill-muted-foreground font-normal">· 0.41</tspan></text>
+                  <text x={lx + 20} y={y + 24} className="fill-muted-foreground text-[12px]">The other 41 inputs all stayed below 0.10</text>
                 </g>
               )
             }} />
@@ -71,7 +71,7 @@ function Meter({ v, domain, base, color, dim, warn }: { v: number; domain: [numb
   const pct = (x: number) => `${Math.min(100, Math.max(0, ((x - domain[0]) / (domain[1] - domain[0])) * 100))}%`
   return (
     <span className="block min-w-0">
-      <span className={cx('flex items-center gap-1 text-[13px] font-semibold tabular-nums', warn ? 'text-bad' : dim ? 'text-muted-foreground' : 'text-foreground')}>
+      <span className={cx('flex items-center gap-1 text-[14px] font-semibold tabular-nums', warn ? 'text-bad' : dim ? 'text-muted-foreground' : 'text-foreground')}>
         {warn && <AlertTriangle size={12} aria-hidden />}<span aria-hidden className="font-normal text-muted-foreground">≈</span>{v.toFixed(1)}%
       </span>
       <span className="relative mt-1.5 block h-1.5 rounded-full bg-muted">
@@ -87,7 +87,7 @@ export function OptionsCompare({ options, chosen, recommended, disabled, onChoos
   const col = '@2xl:grid @2xl:grid-cols-[minmax(200px,1.3fr)_minmax(0,1fr)_minmax(0,1fr)] @2xl:gap-x-8'
   return (
     <div className="px-3 pb-4 @xl:px-4">
-      <div className={cx('mb-1 hidden px-3 text-[12px] font-medium text-muted-foreground', col)}>
+      <div className={cx('mb-1 hidden px-3 text-[13px] font-medium text-muted-foreground', col)}>
         <span>Option</span>
         <span>Precision <span className="font-normal">· fewer false alarms</span></span>
         <span>Fraud caught</span>
@@ -108,12 +108,12 @@ export function OptionsCompare({ options, chosen, recommended, disabled, onChoos
                     {sel && <span className="size-1.5 rounded-full bg-primary-foreground" />}
                   </span>
                   <span className="min-w-0">
-                    <span className={cx('block text-[13px] leading-snug', sel ? 'font-semibold text-foreground' : 'font-medium text-ink2')}>{o.title}</span>
-                    <span className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+                    <span className={cx('block text-[14px] leading-snug', sel ? 'font-semibold text-foreground' : 'font-medium text-ink2')}>{o.title}</span>
+                    <span className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
                       <span className={cx(o.risk === 'High' && 'text-bad')}>{o.risk} risk</span>
                       {o.id === recommended && <><span aria-hidden>·</span><span className="font-medium text-agent">Recommended</span></>}
                     </span>
-                    <span className="mt-1 flex flex-wrap gap-x-3 text-[12px] tabular-nums text-ink2 @2xl:hidden">
+                    <span className="mt-1 flex flex-wrap gap-x-3 text-[13px] tabular-nums text-ink2 @2xl:hidden">
                       <span>Precision <b className="font-medium text-foreground">≈{o.precision.toFixed(1)}%</b></span>
                       <span className={cx(low && 'text-bad')}>Fraud caught <b className={cx('font-medium', low ? 'text-bad' : 'text-foreground')}>≈{o.recall.toFixed(1)}%</b></span>
                     </span>
@@ -126,7 +126,7 @@ export function OptionsCompare({ options, chosen, recommended, disabled, onChoos
           )
         })}
       </ul>
-      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 px-3 text-[12px] text-muted-foreground">
+      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 px-3 text-[13px] text-muted-foreground">
         <span className="flex items-center gap-1.5"><span aria-hidden className="font-medium text-foreground">≈</span>Estimate. Real results may differ by about half a point.</span>
         <span className="hidden items-center gap-2 @2xl:flex"><span aria-hidden className="inline-block h-3 w-0.5 rounded-full bg-foreground/70" />Level before the problem: precision 91.1%, fraud caught {BASE_RECALL}%</span>
       </div>
@@ -150,16 +150,16 @@ export function RecoveryArea({ points, target, bad }: { points: number[]; target
           <CartesianGrid vertical={false} />
           <XAxis dataKey="i" type="number" domain={[0, N_REC - 1]} ticks={[0, 6.5, 13]} interval={0} {...tickProps} tickMargin={8}
             tick={({ x, y, payload, index }) => (
-              <text x={x} y={Number(y) + 12} textAnchor={index === 0 ? 'start' : index === 2 ? 'end' : 'middle'} className="fill-muted-foreground text-[12px]">
+              <text x={x} y={Number(y) + 12} textAnchor={index === 0 ? 'start' : index === 2 ? 'end' : 'middle'} className="fill-muted-foreground text-[13px]">
                 {payload.value === 0 ? 'Change applied' : payload.value === 13 ? '+2 hours' : '+1 hour'}
               </text>
             )} />
           <YAxis width={44} domain={[80, 94]} ticks={[82, 86, 90, 94]} allowDataOverflow {...tickProps} tickFormatter={v => `${v}%`} />
           <ReferenceArea y1={target - 0.5} y2={target + 0.5} fill="var(--primary)" fillOpacity={0.08} strokeOpacity={0}
-            label={{ value: `Estimate ${target.toFixed(1)}% ± 0.5`, position: 'insideTopLeft', offset: 8, dy: -18, className: 'fill-muted-foreground text-[11px]' }} />
+            label={{ value: `Estimate ${target.toFixed(1)}% ± 0.5`, position: 'insideTopLeft', offset: 8, dy: -18, className: 'fill-muted-foreground text-[12px]' }} />
           <ReferenceLine y={target} stroke="var(--primary)" strokeOpacity={0.7} strokeDasharray="4 4" />
           <ReferenceLine y={85} stroke="var(--bad)" strokeOpacity={0.45} strokeDasharray="3 4"
-            label={{ value: 'Alert below 85%', position: 'insideBottomRight', offset: 6, className: 'fill-muted-foreground text-[11px]' }} />
+            label={{ value: 'Alert below 85%', position: 'insideBottomRight', offset: 6, className: 'fill-muted-foreground text-[12px]' }} />
           <ChartTooltip cursor={{ stroke: 'var(--foreground)', strokeOpacity: 0.2 }}
             content={<ChartTooltipContent indicator="line" labelFormatter={(_, pl) => {
               const i = (pl?.[0]?.payload as { i: number } | undefined)?.i ?? 0
@@ -174,7 +174,7 @@ export function RecoveryArea({ points, target, bad }: { points: number[]; target
             animationDuration={500} activeDot={{ r: 4.5, fill: 'var(--color-v)', stroke: 'var(--card)', strokeWidth: 2 }} />
           {lastI >= 0 && (
             <ReferenceDot x={lastI} y={points[lastI]} r={4.5} fill="var(--color-v)" stroke="var(--card)" strokeWidth={2}
-              label={{ value: `${points[lastI].toFixed(1)}%`, position: 'right', offset: 10, className: 'fill-foreground text-[12px] font-semibold tabular-nums' }} />
+              label={{ value: `${points[lastI].toFixed(1)}%`, position: 'right', offset: 10, className: 'fill-foreground text-[13px] font-semibold tabular-nums' }} />
           )}
         </AreaChart>
       </ChartContainer>

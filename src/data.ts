@@ -106,22 +106,35 @@ export type Evidence = {
 
 // ---------- queries ----------
 // Every check runs inside Teradata (in-database functions or SQL). Nothing is extracted.
-export type Query = { fn: string; sql: string }
-export type SourceStep = { fn: string; what: string; ms: number; retried?: string }
+// stats: what the query touched. Every query returns a small summary; the rows never leave Teradata.
+export type Query = { fn: string; sql: string; stats?: { scanned: string; returned: string; secs: number } }
+// lookup: the assistant read Teradata's guidelines before writing SQL, so it uses native functions.
+export type SourceStep = { fn: string; what: string; ms: number; retried?: string; rows?: string; lookup?: boolean }
+
+// Plain-language meaning of each function, for people new to Teradata.
+export const FN_INFO: Record<string, string> = {
+  TD_CategoricalSummary: 'Counts how often each category appears in a column.',
+  TD_UnivariateStatistics: 'Works out the average, spread and percentiles of a column in one pass.',
+  TD_GetRowsWithMissingValues: 'Finds the rows where a column is empty.',
+  SQL: 'Standard SQL, run inside Teradata.',
+}
+export const isNative = (fn: string) => fn.startsWith('TD_')
 
 export const SOURCE_STEPS: Record<SourceId, SourceStep[]> = {
   monitoring: [
-    { fn: 'TD_UnivariateStatistics', what: 'Hourly precision vs the last 14 days', ms: 600 },
-    { fn: 'SQL', what: 'Traffic and server speed by hour', ms: 400 },
+    { fn: 'Guidelines', what: 'Looked up the native statistics functions before writing any SQL', ms: 150, lookup: true },
+    { fn: 'TD_UnivariateStatistics', what: 'Hourly precision vs the last 14 days', ms: 600, rows: '14.6M rows' },
+    { fn: 'SQL', what: 'Traffic and server speed by hour', ms: 400, rows: '14.6M rows' },
   ],
-  registry: [{ fn: 'SQL', what: 'Model version and threshold history, 30 days', ms: 300 }],
+  registry: [{ fn: 'SQL', what: 'Model version and threshold history, 30 days', ms: 300, rows: '412 rows' }],
   featureStore: [
-    { fn: 'TD_CategoricalSummary', what: 'Category mix of 42 inputs, training vs this weekend', ms: 1100,
+    { fn: 'Guidelines', what: 'Looked up the native function for category drift before writing any SQL', ms: 200, lookup: true },
+    { fn: 'TD_CategoricalSummary', what: 'Category mix of 42 inputs, training vs this weekend', ms: 1100, rows: '18.2M rows',
       retried: 'First run used a wrong argument name. Looked up the syntax and re-ran it.' },
-    { fn: 'TD_GetRowsWithMissingValues', what: 'Rows missing merchant category', ms: 800 },
+    { fn: 'TD_GetRowsWithMissingValues', what: 'Rows missing merchant category', ms: 800, rows: '5.6M rows' },
   ],
-  infraLog: [{ fn: 'SQL', what: 'Server and library changes, Sat 00:00 – 04:00', ms: 400 }],
-  pipelineLogs: [{ fn: 'SQL', what: 'Pipeline jobs and warnings, Sat 00:00 – 04:00', ms: 500 }],
+  infraLog: [{ fn: 'SQL', what: 'Server and library changes, Sat 00:00 – 04:00', ms: 400, rows: '1.3K rows' }],
+  pipelineLogs: [{ fn: 'SQL', what: 'Pipeline jobs and warnings, Sat 00:00 – 04:00', ms: 500, rows: '2.1K rows' }],
 }
 
 const Q = {
@@ -129,23 +142,23 @@ const Q = {
 FROM ops.pipeline_job_log
 WHERE job_name = 'merchant_features_daily'
   AND event_ts BETWEEN TIMESTAMP '2026-12-04 18:30:00' AND TIMESTAMP '2026-12-04 22:30:00'
-ORDER BY event_ts;` },
+ORDER BY event_ts;`, stats: { scanned: '2.1K', returned: '6', secs: 0.4 } },
   psi: { fn: 'TD_CategoricalSummary', sql: `SELECT * FROM TD_CategoricalSummary (
   ON (SELECT * FROM fraud.features_scored
       WHERE score_ts >= TIMESTAMP '2026-12-04 20:40:00') AS InputTable
   USING TargetColumns ('merchant_category')
 ) AS weekend;
 -- compared with the same summary on fraud.features_training;
--- drift (PSI) = SUM((w - t) * LN(w / t)) over categories` },
+-- drift (PSI) = SUM((w - t) * LN(w / t)) over categories`, stats: { scanned: '18.2M', returned: '64', secs: 4.1 } },
   onset: { fn: 'SQL', sql: `SELECT DATE_TRUNC('hour', score_ts) AS hr,
        AVG(CASE WHEN label = 1 THEN 1.0 ELSE 0 END) AS precision
 FROM fraud.scored_alerts
 WHERE score_ts BETWEEN TIMESTAMP '2026-12-04 06:30:00' AND TIMESTAMP '2026-12-07 04:30:00'
-GROUP BY 1 ORDER BY 1;` },
+GROUP BY 1 ORDER BY 1;`, stats: { scanned: '14.6M', returned: '70', secs: 1.8 } },
   registryNoChange: { fn: 'SQL', sql: `SELECT model_id, version, threshold, changed_at, changed_by
 FROM mlops.model_registry_history
 WHERE model_id = 'fraud-score-v4.2'
-  AND changed_at >= CURRENT_DATE - 30;` },
+  AND changed_at >= CURRENT_DATE - 30;`, stats: { scanned: '412', returned: '0', secs: 0.2 } },
   infraNominal: { fn: 'TD_UnivariateStatistics', sql: `SELECT * FROM TD_UnivariateStatistics (
   ON (SELECT window_label, latency_ms, is_error FROM ops.scoring_requests
       WHERE req_ts BETWEEN TIMESTAMP '2026-12-04 18:30:00' AND TIMESTAMP '2026-12-05 03:30:00') AS InputTable
@@ -153,45 +166,57 @@ WHERE model_id = 'fraud-score-v4.2'
         PartitionColumns ('window_label')
         Stats ('PERCENTILES', 'MEAN')
         Centiles (99)
-) AS t;` },
+) AS t;`, stats: { scanned: '9.8M', returned: '2', secs: 2.3 } },
   infraEvent: { fn: 'SQL', sql: `SELECT change_ts, service, change_type, description
 FROM ops.infra_change_log
 WHERE service = 'fraud-scoring'
-  AND change_ts BETWEEN TIMESTAMP '2026-12-04 18:30:00' AND TIMESTAMP '2026-12-04 22:30:00';` },
+  AND change_ts BETWEEN TIMESTAMP '2026-12-04 18:30:00' AND TIMESTAMP '2026-12-04 22:30:00';`, stats: { scanned: '1.3K', returned: '1', secs: 0.2 } },
   volume: { fn: 'SQL', sql: `SELECT DATE_TRUNC('hour', score_ts) AS hr, COUNT(*) AS txns
 FROM fraud.features_scored
 WHERE score_ts >= TIMESTAMP '2026-11-20 06:30:00'
-GROUP BY 1 ORDER BY 1;` },
+GROUP BY 1 ORDER BY 1;`, stats: { scanned: '31.4M', returned: '408', secs: 2.6 } },
   promoDistribution: { fn: 'TD_UnivariateStatistics', sql: `SELECT * FROM TD_UnivariateStatistics (
   ON (SELECT txn_amount, velocity_1h FROM fraud.features_scored
       WHERE score_ts >= TIMESTAMP '2026-12-04 13:00:00') AS InputTable
   USING TargetColumns ('txn_amount', 'velocity_1h')
         Stats ('MEAN', 'STD', 'PERCENTILES')
-) AS t;` },
+) AS t;`, stats: { scanned: '5.2M', returned: '2', secs: 1.9 } },
   labels: { fn: 'SQL', sql: `SELECT AVG(CASE WHEN label_ts - score_ts <= INTERVAL '48' HOUR THEN 1.0 ELSE 0 END) AS on_time
 FROM fraud.scored_alerts
-WHERE score_ts >= CURRENT_DATE - 7;` },
+WHERE score_ts >= CURRENT_DATE - 7;`, stats: { scanned: '3.4M', returned: '1', secs: 0.9 } },
   thresholdManifest: { fn: 'SQL', sql: `SELECT rev, applied_at, env_name, env_value
 FROM ops.deploy_manifest_history
 WHERE service = 'fraud-scoring' AND rev BETWEEN 213 AND 214
-  AND env_name LIKE 'SCORE_THRESHOLD%';` },
+  AND env_name LIKE 'SCORE_THRESHOLD%';`, stats: { scanned: '96', returned: '2', secs: 0.1 } },
   flagRate: { fn: 'SQL', sql: `SELECT merchant_type,
        1000.0 * SUM(flagged) / COUNT(*) AS flags_per_1000
 FROM fraud.scored_alerts
 WHERE score_ts >= TIMESTAMP '2026-12-04 20:15:00'
-GROUP BY 1;` },
+GROUP BY 1;`, stats: { scanned: '14.6M', returned: '12', secs: 1.6 } },
   newMerchants: { fn: 'SQL', sql: `SELECT COUNT(*) AS new_merchants
 FROM ref.merchants
-WHERE joined_for_promo = 'Y' AND joined_at >= DATE '2026-12-04';` },
+WHERE joined_for_promo = 'Y' AND joined_at >= DATE '2026-12-04';`, stats: { scanned: '1.2M', returned: '1', secs: 0.3 } },
 } satisfies Record<string, Query>
 
 // The follow-up the assistant drafts: turn this investigation's key check into a standing one.
-export const SCHEDULED_CHECK: Query = { fn: 'SQL', sql: `-- merchant_category_missing · runs every hour · read-only
+export const SCHEDULED_CHECK: Query = { fn: 'SQL', sql: `-- 1. A reusable view: share of merchant categories missing in the last hour
+REPLACE VIEW fraud.v_merchant_category_missing AS
 SELECT CAST(SUM(CASE WHEN merchant_category IS NULL THEN 1 ELSE 0 END) AS FLOAT)
        / NULLIF(COUNT(*), 0) * 100 AS pct_missing
 FROM fraud.features_scored
-WHERE score_ts >= CURRENT_TIMESTAMP - INTERVAL '1' HOUR
-HAVING pct_missing > 5;   -- a row back means: alert the model owner` }
+WHERE score_ts >= CURRENT_TIMESTAMP - INTERVAL '1' HOUR;
+
+-- 2. A procedure anyone can call to run the check
+REPLACE PROCEDURE ops.check_merchant_category()
+BEGIN
+  INSERT INTO ops.model_alerts (model_id, check_name, value, raised_at)
+  SELECT 'fraud-score-v4.2', 'merchant_category_missing', pct_missing, CURRENT_TIMESTAMP
+  FROM fraud.v_merchant_category_missing
+  WHERE pct_missing > 5;   -- a row means: alert the model owner
+END;
+
+-- 3. Run it every hour (read-only on model data)
+CALL ops.schedule_job('check_merchant_category', 'CALL ops.check_merchant_category();', 'HOURLY');` }
 
 export type Cause = {
   id: CauseId
@@ -374,7 +399,7 @@ export const OPTIONS: RemediationOption[] = [
     precision: 91.3, recall: 78.6, time: '2–3 days', risk: 'Medium', reversible: true,
     scope: 'New model version. Needs validation sign-off.',
     rollback: 'The current model stays live until the new one is approved', note: 'Best long-term fix, but it doesn’t help today.' },
-  { id: 'wait', title: 'Do nothing for now', action: 'Keep monitoring',
+  { id: 'wait', title: 'Do nothing for now', action: 'Leave production as it is and keep monitoring',
     precision: 83.0, recall: 78.4, time: '—', risk: 'High', reversible: true,
     scope: 'None', rollback: '—', note: 'Fraud Operations keeps reviewing about 1,900 extra flags a day.' },
 ]

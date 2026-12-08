@@ -99,7 +99,7 @@ export function Spotlight({ s }: { s: Scenario }) {
         )}
         <div className="relative flex items-start gap-3">
           <AgentMark size={20} className="mt-0.5" />
-          <p className="min-w-0 flex-1 text-[13.5px] leading-relaxed text-foreground">{s.spot.note}</p>
+          <p className="min-w-0 flex-1 text-[15px] leading-relaxed text-foreground">{s.spot.note}</p>
           <button onClick={() => s.clearSpot()} aria-label={step ? 'End walkthrough' : 'Dismiss'}
             className="-mr-1 -mt-1 shrink-0 rounded-sm p-1 text-muted-foreground transition hover:bg-accent hover:text-foreground">
             <X size={14} />
@@ -107,7 +107,7 @@ export function Spotlight({ s }: { s: Scenario }) {
         </div>
         {step && (
           <div className="relative mt-3.5 flex items-center gap-3">
-            <span className="text-[12px] tabular-nums text-muted-foreground">Step {step[0]} of {step[1]}</span>
+            <span className="text-[13px] tabular-nums text-muted-foreground">Step {step[0]} of {step[1]}</span>
             <div className="ml-auto flex items-center gap-1.5">
               {step[0] > 1 && <Button size="sm" variant="ghost" onClick={() => s.tourBack()}><ArrowLeft />Back</Button>}
               <Button size="sm" variant="primary" onClick={() => s.tourNext()} autoFocus>

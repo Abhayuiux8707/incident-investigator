@@ -4,20 +4,22 @@ import { Badge } from '@/components/ui/badge'
 import { Button as UIButton } from '@/components/ui/button'
 import { Card as UICard, CardAction as UICardAction, CardDescription as UICardDescription, CardHeader as UICardHeader, CardTitle as UICardTitle } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
+import { AnimatePresence, motion } from 'framer-motion'
 import type { CauseStatus, SourceId } from './data'
 
 // Thin wrappers over shadcn/ui so every screen shares one vocabulary.
 export const cx = cn
 
 export type Tone = 'neutral' | 'agent' | 'human' | 'ok' | 'bad' | 'warn' | 'info'
-// shadcn outline badge with a status dot: the colour is in the dot, the text stays readable.
-const dotCls: Record<Tone, string> = {
-  neutral: 'bg-muted-foreground/60', agent: 'bg-agent', human: 'bg-warn', ok: 'bg-ok', bad: 'bg-bad', warn: 'bg-warn', info: 'bg-info',
+// Soft status tag, as in Teradata's product UI: tinted fill, coloured text, small corner radius.
+const tagCls: Record<Tone, string> = {
+  neutral: 'bg-muted text-ink2', agent: 'bg-agent-soft text-agent', human: 'bg-warn-soft text-warn', ok: 'bg-ok-soft text-ok',
+  bad: 'bg-bad-soft text-bad', warn: 'bg-warn-soft text-warn', info: 'bg-info-soft text-info',
 }
 export function Pill({ tone = 'neutral', children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
   return (
-    <Badge variant="outline" className={cn('h-6 gap-1.5 rounded-full bg-background px-2.5 text-[11.5px] font-medium text-foreground [&>svg]:size-3', className)}>
-      <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', dotCls[tone])} />{children}
+    <Badge variant="outline" className={cn('h-6 gap-1 rounded-sm border-transparent px-2 text-[12.5px] font-medium [&>svg]:size-3', tagCls[tone], className)}>
+      {children}
     </Badge>
   )
 }
@@ -36,10 +38,10 @@ export function Card({ children, className }: { children: ReactNode; className?:
 export function CardHeader({ title, subtitle, right, icon }: { title: ReactNode; subtitle?: ReactNode; right?: ReactNode; icon?: ReactNode }) {
   return (
     <UICardHeader className="gap-1 px-5 pt-5 pb-4 has-data-[slot=card-action]:grid-cols-1 @xl/card-header:has-data-[slot=card-action]:grid-cols-[1fr_auto]">
-      <UICardTitle className="col-start-1 flex items-center gap-2 text-[14px] leading-snug font-semibold">
+      <UICardTitle className="col-start-1 flex items-center gap-2 text-[15px] leading-snug font-semibold">
         {icon && <span className="text-muted-foreground [&_svg]:size-4">{icon}</span>}{title}
       </UICardTitle>
-      {subtitle && <UICardDescription className="col-start-1 text-[13px] leading-relaxed">{subtitle}</UICardDescription>}
+      {subtitle && <UICardDescription className="col-start-1 text-[14px] leading-relaxed">{subtitle}</UICardDescription>}
       {right && (
         <UICardAction className="col-start-1 row-span-1 row-start-3 mt-1.5 justify-self-start @xl/card-header:col-start-2 @xl/card-header:row-span-2 @xl/card-header:row-start-1 @xl/card-header:mt-0 @xl/card-header:justify-self-end">
           {right}
@@ -111,4 +113,18 @@ export function AgentMark({ size = 22, active = false, className }: { size?: num
 
 export function Kbd({ children }: { children: ReactNode }) {
   return <kbd className="rounded-sm border bg-muted px-1 font-mono text-[10px] text-muted-foreground">{children}</kbd>
+}
+
+// One smooth reveal for all progressive disclosure: height eases open, content fades in after.
+export const EXPAND = {
+  initial: { height: 0, opacity: 0 },
+  animate: { height: 'auto', opacity: 1, transition: { height: { duration: 0.34, ease: [0.32, 0.72, 0, 1] }, opacity: { duration: 0.22, delay: 0.08 } } },
+  exit: { height: 0, opacity: 0, transition: { height: { duration: 0.26, ease: [0.32, 0.72, 0, 1] }, opacity: { duration: 0.12 } } },
+} as const
+export function Expand({ open, children, className }: { open: boolean; children: ReactNode; className?: string }) {
+  return (
+    <AnimatePresence initial={false}>
+      {open && <motion.div {...EXPAND} className={cn('overflow-hidden', className)}>{children}</motion.div>}
+    </AnimatePresence>
+  )
 }
