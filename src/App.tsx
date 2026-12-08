@@ -272,7 +272,7 @@ function PageHeader({ s, onBack }: { s: Scenario; onBack: () => void }) {
             <p className="mt-1 text-sm text-muted-foreground">fraud-score-v4.2 · real-time card scoring · Owner: <span className="text-foreground">Maya (you)</span></p>
             </div>
           </div>
-            {s.stage === 'findings' && <Button variant="primary" onClick={() => s.act('options')} disabled={!!s.busy}>See fix options</Button>}
+            {s.stage === 'findings' && s.view !== 'investigation' && <Button variant="primary" onClick={() => s.act('options')} disabled={!!s.busy}>See fix options</Button>}
             {s.stage === 'decision' && s.view !== 'decision' && <Button variant="primary" onClick={() => s.setView('decision')}>Go to fix options</Button>}
             {s.stage === 'decision' && s.view === 'decision' && !s.approvalOpen && <Button variant="primary" onClick={() => s.act('approve-request')}><ShieldCheck />Review and approve</Button>}
         </div>
@@ -341,7 +341,10 @@ function InvestigationView({ s, tz }: { s: Scenario; tz: TZ }) {
   const blocked = (s.variant === 'low' || s.variant === 'conflict') && !s.flags.unblocked
   return (
     <div className="space-y-10">
-      <Situation s={s} tz={tz} />
+      <div className="space-y-4">
+        <Situation s={s} tz={tz} />
+        <RecommendCard s={s} />
+      </div>
       <Section n="1" title="Recognize" sub="What happened, when, and how big it is" state={s.revealed ? 'done' : 'working'}>
         <Timeline s={s} tz={tz} />
         <div className="grid grid-cols-1 gap-4 @4xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
@@ -351,9 +354,6 @@ function InvestigationView({ s, tz }: { s: Scenario; tz: TZ }) {
       </Section>
       <Section n="2" title="Reason" sub="Why it happened, and how sure the assistant is" state={!s.revealed ? 'working' : blocked ? 'blocked' : s.busy ? 'working' : 'done'}>
         <Causes s={s} />
-      </Section>
-      <Section n="3" title="Recommend" sub="What to do next. Nothing changes without your approval" state={!s.revealed ? 'waiting' : blocked ? 'blocked' : 'done'}>
-        <RecommendCard s={s} />
       </Section>
     </div>
   )

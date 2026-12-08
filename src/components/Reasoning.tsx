@@ -4,7 +4,7 @@ import { BarChart3, Clock3, Loader2 } from 'lucide-react'
 import { OPTIONS } from '../data'
 import type { Scenario } from '../engine'
 import { DriftBars } from './charts'
-import { AgentMark, Button, Card, CardHeader, Pill, cx } from '../ui'
+import { Button, Card, CardHeader, Pill, cx } from '../ui'
 
 // ------------------------------------------------------------------ section header (Recognize / Reason / Recommend)
 export function Section({ n, title, sub, state, children }: { n: string; title: string; sub: string; state: 'waiting' | 'working' | 'done' | 'blocked'; children: ReactNode }) {
@@ -48,13 +48,14 @@ export function DriftChart({ s }: { s: Scenario }) {
 // ------------------------------------------------------------------ Recommend
 export function RecommendCard({ s }: { s: Scenario }) {
   const blocked = (s.variant === 'low' || s.variant === 'conflict') && !s.flags.unblocked
+  const top = [...s.causes].sort((a, b) => b.confidence - a.confidence)[0]
   const opt = s.flags.round === 2 ? { title: 'Remove the hidden threshold setting', precision: 90.4 } : OPTIONS[0]
   return (
     <div data-spot="recommend">
       <Card className={cx('relative', s.revealed && !blocked && 'agent-border')}>
-        <div className="relative flex flex-wrap items-center justify-between gap-x-6 gap-y-4 px-5 py-4">
+        <div className="relative flex flex-col gap-4 px-6 py-5 @3xl:flex-row @3xl:items-center @3xl:justify-between @3xl:gap-8">
           {!s.revealed ? (
-            <p className="text-[14px] text-muted-foreground">A suggested next step appears once the causes are ranked.</p>
+            <p className="text-[14px] text-muted-foreground">The recommended action appears here once the assistant has ranked the causes.</p>
           ) : blocked ? (
             <>
               <div>
@@ -67,12 +68,18 @@ export function RecommendCard({ s }: { s: Scenario }) {
             </>
           ) : (
             <>
-              <div className="flex items-start gap-3">
-                <AgentMark size={22} className="mt-0.5" />
+              <div className="min-w-0 flex-1">
+                <div className="text-[13px] font-medium text-agent">Recommended action</div>
+                <div className="mt-1 text-[20px] leading-snug font-semibold tracking-tight">{opt.title}</div>
+                {top && <p className="mt-1.5 text-[14px] text-muted-foreground">Fixes the most likely cause: <span className="text-ink2">{top.title.charAt(0).toLowerCase() + top.title.slice(1)}</span> · {top.confidence}% sure</p>}
+              </div>
+              <div className="flex shrink-0 items-center gap-6 @3xl:border-l @3xl:pl-8">
                 <div>
-                  <div className="text-[13px] font-medium text-muted-foreground">Suggested next step</div>
-                  <div className="mt-0.5 text-[16px] font-semibold">{opt.title}</div>
-                  <p className="mt-0.5 text-[13.5px] text-muted-foreground">Estimated precision <span className="font-semibold tabular-nums text-foreground">≈{opt.precision}%</span> within 2 hours · can be undone in one step</p>
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-[28px] leading-none font-semibold tracking-tight text-ok tabular-nums">≈{opt.precision}%</span>
+                    <span className="text-[14px] text-muted-foreground tabular-nums">from 83.0%</span>
+                  </div>
+                  <div className="mt-1.5 text-[13px] text-muted-foreground">Expected precision within 2 hours · undo in one step</div>
                 </div>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-3">
