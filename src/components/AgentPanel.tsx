@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowUp, Check, CheckCircle2, ChevronDown, Clock3, Eye, Info, Lock, Minus } from 'lucide-react'
+import { ArrowUp, Check, CheckCircle2, ChevronDown, Clock3, Eye, Lock, Mic, X, RotateCcw, Square } from 'lucide-react'
 import { SOURCES, SOURCE_ORDER, fmt, type TZ } from '../data'
 import { clockDate, type Msg, type Scenario } from '../engine'
 import { AgentMark, Button, SourceIcon, cx } from '../ui'
@@ -9,6 +9,8 @@ import { Bubble, BubbleContent } from '@/components/ui/bubble'
 import { Marker, MarkerContent, MarkerIcon } from '@/components/ui/marker'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from '@/components/ui/input-group'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item'
+import { ChatCard } from './ChatCards'
+import { AccessMenu } from './Access'
 import { Spinner } from '@/components/ui/spinner'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 
@@ -25,28 +27,24 @@ export function AgentPanel({ s, tz }: { s: Scenario; tz: TZ }) {
 
   useEffect(() => { if (s.stage !== 'investigating') setPlanOpen(false) }, [s.stage])
 
-  const status = s.busy ? 'Working' : s.stage === 'monitoring' || s.stage === 'executing' ? 'Watching recovery' : s.stage === 'resolved' ? 'Done' : 'Waiting for you'
   const doneCount = SOURCE_ORDER.filter(id => s.sources[id] !== 'running' && s.sources[id] !== 'queued').length
   const lastActions = [...s.feed].reverse().find(m => m.role === 'agent' && m.kind !== 'action')?.id
   const liveIds = s.feed.find(m => m.id === lastActions)?.actions?.map(a => a.id) ?? []
   const chips = suggestions(s).filter(c => !liveIds.includes(c.id))
+  const voice = useVoice(t => setText(t))
   const send = () => { if (text.trim() && !s.busy) { s.act('free', text.trim()); setText('') } }
 
   return (
     <aside className="flex h-full min-h-0 flex-col border-l bg-background" aria-label="Investigation assistant">
       <header className="relative flex h-12 shrink-0 items-center justify-between border-b px-4">
-        <div className="agent-gradient absolute inset-x-0 top-0 h-0.5" />
         <div className="flex items-center gap-2.5">
           <AgentMark size={24} active={!!s.busy} />
           <div className="leading-tight">
             <div className="text-sm font-semibold">Investigation assistant</div>
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span className={cx('size-1.5 rounded-full', s.busy ? 'bg-agent pulse-dot' : status === 'Waiting for you' ? 'bg-warn' : 'bg-ok')} />
-              {status} · read-only
-            </div>
           </div>
         </div>
-        <Button size="sm" variant="ghost" className="size-8 p-0" onClick={() => s.setPanelOpen(false)} aria-label="Minimise assistant" title="Minimise"><Minus /></Button>
+        <span className="flex items-center"><AccessMenu />
+        <Button size="sm" variant="ghost" className="size-8 p-0" onClick={() => s.setPanelOpen(false)} aria-label="Close assistant" title="Close"><X /></Button></span>
       </header>
 
       {/* what it is checking */}
@@ -113,8 +111,17 @@ export function AgentPanel({ s, tz }: { s: Scenario; tz: TZ }) {
             className="max-h-32 min-h-10 text-sm"
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} />
           <InputGroupAddon align="block-end" className="justify-between">
-            <span className="flex items-center gap-1 text-[11px] font-normal text-muted-foreground"><Info className="size-3" />Scripted replies · simulated data</span>
-            <InputGroupButton size="icon-xs" variant="default" className="rounded-md" aria-label="Send" disabled={!text.trim() || !!s.busy} onClick={send}><ArrowUp /></InputGroupButton>
+            {voice.on
+              ? <span className="flex items-center gap-1.5 text-[11px] font-medium text-bad" aria-live="polite"><span className="voice-bars flex h-3 items-center gap-[2px]"><span /><span /><span /><span /></span>Listening… tap the mic to stop</span>
+              : <span />}
+            <span className="flex items-center gap-1">
+            <InputGroupButton size="icon-xs" variant={voice.on ? 'destructive' : 'ghost'} className={cx('rounded-md', voice.on && 'mic-live')}
+              aria-label={voice.on ? 'Stop speaking' : 'Speak instead of typing'} aria-pressed={voice.on}
+              title={voice.ok ? undefined : 'Voice input isn’t supported in this browser'} disabled={!voice.ok || !!s.busy} onClick={voice.toggle}>
+              {voice.on ? <Square className="fill-current" /> : <Mic />}
+            </InputGroupButton>
+            <InputGroupButton size="icon-xs" variant="default" className="rounded-md" aria-label="Send" disabled={!text.trim() || !!s.busy} onClick={() => { voice.stop(); send() }}><ArrowUp /></InputGroupButton>
+            </span>
           </InputGroupAddon>
         </InputGroup>
       </div>
@@ -130,7 +137,9 @@ function FeedItem({ m, tz, s, live }: { m: Msg; tz: TZ; s: Scenario; live: boole
     return (
       <motion.div initial={{ opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }}>
         <Marker className="items-start text-xs">
-          <MarkerIcon className="mt-px grid size-4 place-items-center rounded-full bg-muted"><Check className="size-2.5 text-muted-foreground" /></MarkerIcon>
+          <MarkerIcon className={cx('mt-px grid size-4 place-items-center rounded-full', m.tone === 'warn' ? 'bg-warn-soft' : 'bg-muted')}>
+            {m.tone === 'warn' ? <RotateCcw className="size-2.5 text-warn" aria-label="Corrected" /> : <Check className="size-2.5 text-muted-foreground" />}
+          </MarkerIcon>
           <MarkerContent className="flex-1 leading-snug">{m.text}</MarkerContent>
           {m.spot && <button onClick={() => s.act('show', m.spot)} className="flex shrink-0 items-center gap-1 text-[11px] font-medium text-primary hover:underline"><Eye className="size-3" />Show</button>}
           <span className="shrink-0 font-mono text-[10.5px] text-faint">{time}</span>
@@ -190,9 +199,10 @@ function FeedItem({ m, tz, s, live }: { m: Msg; tz: TZ; s: Scenario; live: boole
               )}
             </BubbleContent>
           </Bubble>
+          {m.card && <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15, duration: 0.3 }}><ChatCard card={m.card} s={s} /></motion.div>}
           {m.actions && live && !s.busy && (
             <div className="flex flex-wrap gap-1.5">
-              {m.actions.map(a => <Button key={a.id} size="sm" variant={a.primary ? 'primary' : 'secondary'} className="h-8 text-xs" onClick={() => s.act(a.id)}>{a.label}</Button>)}
+              {m.actions.map(a => <Button key={a.id + (a.payload ?? '')} size="sm" variant={a.primary ? 'primary' : 'secondary'} className="h-8 text-xs" onClick={() => s.act(a.id, a.payload)}>{a.label}</Button>)}
             </div>
           )}
         </MessageContent>
@@ -209,4 +219,27 @@ function suggestions(s: Scenario) {
   if (!s.flags.context && !s.flags.reopened) out.push({ id: 'context', label: 'There was a weekend promotion' })
   if (s.flags.challenged && s.flags.ravi === 'none') out.push({ id: 'ravi', label: 'Ask Ravi to confirm' })
   return out
+}
+
+// Voice input with the browser's speech recognition. Words appear in the box as Maya speaks;
+// she can still edit them before sending. Nothing is sent automatically.
+type Rec = { lang: string; interimResults: boolean; continuous: boolean; start: () => void; stop: () => void;
+  onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null }
+function useVoice(onText: (t: string) => void) {
+  const W = window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }
+  const Ctor = W.SpeechRecognition ?? W.webkitSpeechRecognition
+  const [on, setOn] = useState(false)
+  const rec = useRef<Rec | null>(null)
+  const stop = () => { rec.current?.stop(); setOn(false) }
+  const toggle = () => {
+    if (on) return stop()
+    if (!Ctor) return
+    const r = new Ctor()
+    r.lang = 'en-IN'; r.interimResults = true; r.continuous = true
+    r.onresult = e => onText(Array.from(e.results).map(x => x[0].transcript).join(' '))
+    r.onend = () => setOn(false)
+    rec.current = r; r.start(); setOn(true)
+  }
+  useEffect(() => () => rec.current?.stop(), [])
+  return { ok: !!Ctor, on, toggle, stop }
 }

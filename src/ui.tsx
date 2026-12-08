@@ -10,17 +10,16 @@ import type { CauseStatus, SourceId } from './data'
 export const cx = cn
 
 export type Tone = 'neutral' | 'agent' | 'human' | 'ok' | 'bad' | 'warn' | 'info'
-const toneCls: Record<Tone, string> = {
-  neutral: 'bg-muted text-muted-foreground border-border',
-  agent: 'bg-agent-soft text-agent border-agent/20',
-  human: 'bg-warn-soft text-warn border-warn/25',
-  ok: 'bg-ok-soft text-ok border-ok/20',
-  bad: 'bg-bad-soft text-bad border-bad/20',
-  warn: 'bg-warn-soft text-warn border-warn/25',
-  info: 'bg-info-soft text-info border-info/20',
+// shadcn outline badge with a status dot: the colour is in the dot, the text stays readable.
+const dotCls: Record<Tone, string> = {
+  neutral: 'bg-muted-foreground/60', agent: 'bg-agent', human: 'bg-warn', ok: 'bg-ok', bad: 'bg-bad', warn: 'bg-warn', info: 'bg-info',
 }
 export function Pill({ tone = 'neutral', children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
-  return <Badge variant="outline" className={cn('h-5 border-transparent px-1.5 text-[11px] font-medium', toneCls[tone], className)}>{children}</Badge>
+  return (
+    <Badge variant="outline" className={cn('h-6 gap-1.5 rounded-full bg-background px-2.5 text-[11.5px] font-medium text-foreground [&>svg]:size-3', className)}>
+      <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', dotCls[tone])} />{children}
+    </Badge>
+  )
 }
 
 type BtnVariant = 'primary' | 'secondary' | 'ghost' | 'human' | 'danger' | 'link'
@@ -95,14 +94,15 @@ export function useWidth<T extends HTMLElement>() {
   return [ref, w] as const
 }
 
-// The assistant's mark: an animated pink → purple → blue orb. A rotating halo shows it is working.
+// The assistant's mark: a simple lens (it looks into things) on the gradient orb. A rotating halo shows it is working.
 export function AgentMark({ size = 22, active = false, className }: { size?: number; active?: boolean; className?: string }) {
   return (
     <span className={cn('relative inline-grid shrink-0 place-items-center', className)} style={{ width: size, height: size }}>
       {active && <span className="agent-halo" aria-hidden />}
       <span className="agent-gradient relative grid h-full w-full place-items-center rounded-full ring-2 ring-card" data-busy={active}>
         <svg width={size * 0.52} height={size * 0.52} viewBox="0 0 24 24" fill="none" aria-hidden>
-          <path d="M12 2.5l2.1 6.6 6.6 2.1-6.6 2.1-2.1 6.6-2.1-6.6-6.6-2.1 6.6-2.1z" fill="white" />
+          <circle cx="12" cy="12" r="6.5" stroke="white" strokeWidth="2.4" />
+          <circle className="agent-pupil" cx="12" cy="12" r="2.4" fill="white" />
         </svg>
       </span>
     </span>

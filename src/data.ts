@@ -101,7 +101,97 @@ export type Evidence = {
   direction: 'supports' | 'weakens' | 'neutral'
   weight: number // 0..1
   detail?: { kind: 'log' | 'table' | 'text'; lines: string[] }
+  q?: Query // the query that produced this finding, run inside Teradata
 }
+
+// ---------- queries ----------
+// Every check runs inside Teradata (in-database functions or SQL). Nothing is extracted.
+export type Query = { fn: string; sql: string }
+export type SourceStep = { fn: string; what: string; ms: number; retried?: string }
+
+export const SOURCE_STEPS: Record<SourceId, SourceStep[]> = {
+  monitoring: [
+    { fn: 'TD_UnivariateStatistics', what: 'Hourly precision vs the last 14 days', ms: 600 },
+    { fn: 'SQL', what: 'Traffic and server speed by hour', ms: 400 },
+  ],
+  registry: [{ fn: 'SQL', what: 'Model version and threshold history, 30 days', ms: 300 }],
+  featureStore: [
+    { fn: 'TD_CategoricalSummary', what: 'Category mix of 42 inputs, training vs this weekend', ms: 1100,
+      retried: 'First run used a wrong argument name. Looked up the syntax and re-ran it.' },
+    { fn: 'TD_GetRowsWithMissingValues', what: 'Rows missing merchant category', ms: 800 },
+  ],
+  infraLog: [{ fn: 'SQL', what: 'Server and library changes, Sat 00:00 – 04:00', ms: 400 }],
+  pipelineLogs: [{ fn: 'SQL', what: 'Pipeline jobs and warnings, Sat 00:00 – 04:00', ms: 500 }],
+}
+
+const Q = {
+  pipeDeploy: { fn: 'SQL', sql: `SELECT event_ts, job_name, version, level, message
+FROM ops.pipeline_job_log
+WHERE job_name = 'merchant_features_daily'
+  AND event_ts BETWEEN TIMESTAMP '2026-12-04 18:30:00' AND TIMESTAMP '2026-12-04 22:30:00'
+ORDER BY event_ts;` },
+  psi: { fn: 'TD_CategoricalSummary', sql: `SELECT * FROM TD_CategoricalSummary (
+  ON (SELECT * FROM fraud.features_scored
+      WHERE score_ts >= TIMESTAMP '2026-12-04 20:40:00') AS InputTable
+  USING TargetColumns ('merchant_category')
+) AS weekend;
+-- compared with the same summary on fraud.features_training;
+-- drift (PSI) = SUM((w - t) * LN(w / t)) over categories` },
+  onset: { fn: 'SQL', sql: `SELECT DATE_TRUNC('hour', score_ts) AS hr,
+       AVG(CASE WHEN label = 1 THEN 1.0 ELSE 0 END) AS precision
+FROM fraud.scored_alerts
+WHERE score_ts BETWEEN TIMESTAMP '2026-12-04 06:30:00' AND TIMESTAMP '2026-12-07 04:30:00'
+GROUP BY 1 ORDER BY 1;` },
+  registryNoChange: { fn: 'SQL', sql: `SELECT model_id, version, threshold, changed_at, changed_by
+FROM mlops.model_registry_history
+WHERE model_id = 'fraud-score-v4.2'
+  AND changed_at >= CURRENT_DATE - 30;` },
+  infraNominal: { fn: 'TD_UnivariateStatistics', sql: `SELECT * FROM TD_UnivariateStatistics (
+  ON (SELECT window_label, latency_ms, is_error FROM ops.scoring_requests
+      WHERE req_ts BETWEEN TIMESTAMP '2026-12-04 18:30:00' AND TIMESTAMP '2026-12-05 03:30:00') AS InputTable
+  USING TargetColumns ('latency_ms', 'is_error')
+        PartitionColumns ('window_label')
+        Stats ('PERCENTILES', 'MEAN')
+        Centiles (99)
+) AS t;` },
+  infraEvent: { fn: 'SQL', sql: `SELECT change_ts, service, change_type, description
+FROM ops.infra_change_log
+WHERE service = 'fraud-scoring'
+  AND change_ts BETWEEN TIMESTAMP '2026-12-04 18:30:00' AND TIMESTAMP '2026-12-04 22:30:00';` },
+  volume: { fn: 'SQL', sql: `SELECT DATE_TRUNC('hour', score_ts) AS hr, COUNT(*) AS txns
+FROM fraud.features_scored
+WHERE score_ts >= TIMESTAMP '2026-11-20 06:30:00'
+GROUP BY 1 ORDER BY 1;` },
+  promoDistribution: { fn: 'TD_UnivariateStatistics', sql: `SELECT * FROM TD_UnivariateStatistics (
+  ON (SELECT txn_amount, velocity_1h FROM fraud.features_scored
+      WHERE score_ts >= TIMESTAMP '2026-12-04 13:00:00') AS InputTable
+  USING TargetColumns ('txn_amount', 'velocity_1h')
+        Stats ('MEAN', 'STD', 'PERCENTILES')
+) AS t;` },
+  labels: { fn: 'SQL', sql: `SELECT AVG(CASE WHEN label_ts - score_ts <= INTERVAL '48' HOUR THEN 1.0 ELSE 0 END) AS on_time
+FROM fraud.scored_alerts
+WHERE score_ts >= CURRENT_DATE - 7;` },
+  thresholdManifest: { fn: 'SQL', sql: `SELECT rev, applied_at, env_name, env_value
+FROM ops.deploy_manifest_history
+WHERE service = 'fraud-scoring' AND rev BETWEEN 213 AND 214
+  AND env_name LIKE 'SCORE_THRESHOLD%';` },
+  flagRate: { fn: 'SQL', sql: `SELECT merchant_type,
+       1000.0 * SUM(flagged) / COUNT(*) AS flags_per_1000
+FROM fraud.scored_alerts
+WHERE score_ts >= TIMESTAMP '2026-12-04 20:15:00'
+GROUP BY 1;` },
+  newMerchants: { fn: 'SQL', sql: `SELECT COUNT(*) AS new_merchants
+FROM ref.merchants
+WHERE joined_for_promo = 'Y' AND joined_at >= DATE '2026-12-04';` },
+} satisfies Record<string, Query>
+
+// The follow-up the assistant drafts: turn this investigation's key check into a standing one.
+export const SCHEDULED_CHECK: Query = { fn: 'SQL', sql: `-- merchant_category_missing · runs every hour · read-only
+SELECT CAST(SUM(CASE WHEN merchant_category IS NULL THEN 1 ELSE 0 END) AS FLOAT)
+       / NULLIF(COUNT(*), 0) * 100 AS pct_missing
+FROM fraud.features_scored
+WHERE score_ts >= CURRENT_TIMESTAMP - INTERVAL '1' HOUR
+HAVING pct_missing > 5;   -- a row back means: alert the model owner` }
 
 export type Cause = {
   id: CauseId
@@ -116,6 +206,7 @@ export type Cause = {
 
 const E = {
   pipeDeploy: {
+    q: Q.pipeDeploy,
     source: 'pipelineLogs', finding: 'Update v3.9 went live Sat 02:00 with a new list of merchant codes', direction: 'supports', weight: 0.9,
     detail: { kind: 'log', lines: [
       '2026-12-04T20:30:02Z INFO  deploy merchant_features_daily v3.9 (taxonomy=mcc-v5)',
@@ -124,6 +215,7 @@ const E = {
     ] },
   },
   psi: {
+    q: Q.psi,
     source: 'featureStore', finding: 'Merchant category changed sharply (drift 0.41). Missing categories went from 0.4% to 31%', direction: 'supports', weight: 0.85,
     detail: { kind: 'table', lines: [
       'feature                 PSI    status',
@@ -134,12 +226,15 @@ const E = {
     ] },
   },
   onset: {
+    q: Q.onset,
     source: 'monitoring', finding: 'The drop began 10 min after the pipeline update, and 25 min after the server upgrade', direction: 'supports', weight: 0.6,
   },
   registryNoChange: {
+    q: Q.registryNoChange,
     source: 'registry', finding: 'No model or threshold change since 12 Nov', direction: 'weakens', weight: 0.95,
   },
   infraNominal: {
+    q: Q.infraNominal,
     source: 'monitoring', finding: 'Server response time 41 ms vs 40 ms normally. Errors unchanged', direction: 'weakens', weight: 0.7,
     detail: { kind: 'table', lines: [
       'window          p99_ms   errors   timeouts',
@@ -149,15 +244,19 @@ const E = {
     ] },
   },
   infraEvent: {
+    q: Q.infraEvent,
     source: 'infraLog', finding: 'Server upgrade and numpy patch at 01:45, the same night', direction: 'supports', weight: 0.25,
   },
   volume: {
+    q: Q.volume,
     source: 'monitoring', finding: 'Traffic up 22% from Fri 18:30', direction: 'supports', weight: 0.35,
   },
   promoDistribution: {
+    q: Q.promoDistribution,
     source: 'featureStore', finding: 'Spending amounts and frequency shifted slightly (drift under 0.10)', direction: 'neutral', weight: 0.2,
   },
   labels: {
+    q: Q.labels,
     source: 'monitoring', finding: 'Fraud labels arriving at the normal rate (96% within 48 h)', direction: 'weakens', weight: 0.8,
   },
 } satisfies Record<string, Evidence>
@@ -198,7 +297,7 @@ export function causesFor(variantIn: Variant, f: CauseFlags): Cause[] {
       mk('pipeline', 'supported', 44, 'Merchant category went missing for 31% of transactions after the 02:00 update.', [E.pipeDeploy, E.psi, E.onset],
         'If most affected transactions come from the new promotion merchants, the promotion matters more.'),
       mk('promotion', 'supported', 41, '3,900 merchants joined for the promotion on Friday. Their codes may not be recognised.', [E.volume,
-        { source: 'featureStore', finding: '3,900 new merchants joined for the promotion on Fri', direction: 'supports', weight: 0.6 }],
+        { source: 'featureStore', finding: '3,900 new merchants joined for the promotion on Fri', direction: 'supports', weight: 0.6, q: Q.newMerchants }],
         'If affected transactions are spread across all merchants, the pipeline update is the main cause.'),
       mk('infra', 'unlikely', 8, 'Server speed and errors are normal.', [E.infraEvent, E.infraNominal]),
       mk('label', 'ruled-out', 5, 'Fraud labels are arriving normally.', [E.labels]),
@@ -208,14 +307,14 @@ export function causesFor(variantIn: Variant, f: CauseFlags): Cause[] {
   if (phase === 'reopened') {
     return [
       mk('threshold', 'supported', 71, 'The server upgrade also added a setting that lowered the decision threshold from 0.72 to 0.68. The model registry doesn’t track this kind of setting, so it still showed 0.72.', [
-        { source: 'infraLog', finding: 'Server settings from 01:45 set a threshold override of 0.68', direction: 'supports', weight: 0.9,
+        { source: 'infraLog', finding: 'Server settings from 01:45 set a threshold override of 0.68', direction: 'supports', weight: 0.9, q: Q.thresholdManifest,
           detail: { kind: 'log', lines: [
             '# scoring-service deployment manifest · rev 214 · 2026-12-04T20:15Z',
             'env:',
             '  - name: SCORE_THRESHOLD_OVERRIDE',
             '    value: "0.68"   # added in rev 214 (was unset)',
           ] } },
-        { source: 'monitoring', finding: 'Flags per 1,000 transactions up 11% since 01:45, across every merchant type', direction: 'supports', weight: 0.7 },
+        { source: 'monitoring', finding: 'Flags per 1,000 transactions up 11% since 01:45, across every merchant type', direction: 'supports', weight: 0.7, q: Q.flagRate },
       ], 'If this setting existed before the upgrade, it isn’t the cause.'),
       mk('pipeline', 'partial', 22, 'Undoing the pipeline update recovered about 1 point. It contributed, but it wasn’t the main cause.', [E.pipeDeploy, E.psi]),
       mk('promotion', 'partial', 5, 'A small effect.', [E.volume]),
@@ -291,15 +390,78 @@ export function replayCurve(target: number): number[] {
   return PRECISION.slice(10).map((v, i) => (i < 4 ? v : +(target + noise(i, 0.25)).toFixed(2)))
 }
 
-export const OTHER_INCIDENTS = [
-  { id: 'i2', model: 'fraud-score-v4.2', title: 'Fraud catch rate slowly fell over 3 weeks', type: 'Gradual drift', state: 'Resolved', when: '18 Nov',
-    behaviour: 'No single change found, so confidence stayed low. The assistant recommended retraining and showed the new fraud pattern it had spotted.' },
-  { id: 'i3', model: 'credit-limit-v2', title: 'Slow responses, default values used', type: 'Infrastructure', state: 'Resolved', when: '09 Nov',
-    behaviour: 'Feature store timeouts meant the model fell back to default values. The assistant correctly identified infrastructure as the cause.' },
-  { id: 'i4', model: 'churn-v7', title: 'Precision looked like it dropped', type: 'Late labels', state: 'Closed · no action', when: '02 Nov',
-    behaviour: 'A vendor outage delayed the labels. The assistant recommended waiting, and the metric recovered on its own.' },
-  { id: 'i5', model: 'aml-screen-v3', title: 'Worse results after a Friday release', type: 'Model change', state: 'Resolved', when: '24 Oct',
-    behaviour: 'A new version went out with the wrong calibration. The rollback was recommended with high confidence and approved in 6 minutes.' },
+export type PastIncident = {
+  id: string; code: string; model: string; title: string; type: string; state: string; when: string; behaviour: string
+  metric: { k: string; from: string; to: string; after: string }
+  duration: string; approvedBy: string
+  steps: { t: string; at: string; text: string }[]
+  cause: string; confidence: number
+  evidence: { source: string; finding: string }[]
+  decision: string; outcome: string; followUp: string
+}
+export const OTHER_INCIDENTS: PastIncident[] = [
+  { id: 'i2', code: 'INC-1987', model: 'fraud-score-v4.2', title: 'Fraud catch rate slowly fell over 3 weeks', type: 'Gradual drift', state: 'Resolved', when: '18 Nov',
+    behaviour: 'No single change found, so confidence stayed low. The assistant recommended retraining and showed the new fraud pattern it had spotted.',
+    metric: { k: 'Fraud caught', from: '78.6%', to: '74.9%', after: '78.9%' }, duration: '6 days', approvedBy: 'Maya',
+    steps: [
+      { t: 'Detected', at: 'Tue 12 Nov', text: 'Fraud caught had slipped 0.2 points a day for three weeks, then crossed the 75% alert level.' },
+      { t: 'Investigated', at: 'Tue 12 Nov', text: 'No pipeline, model or server change lined up with the decline. Confidence stayed low (41%), and the assistant said so.' },
+      { t: 'Decided', at: 'Wed 13 Nov', text: 'Maya approved retraining on the last 60 days, including a new pattern: small test payments before a large one.' },
+      { t: 'Resolved', at: 'Mon 18 Nov', text: 'The retrained model caught 78.9% of fraud in a week of shadow scoring, then replaced v4.1.' },
+    ],
+    cause: 'Fraudsters changed tactics: many small test payments before a large one.', confidence: 41,
+    evidence: [
+      { source: 'Feature store', finding: 'Payments under ₹100 followed by one over ₹20,000 rose 3.4× in three weeks' },
+      { source: 'Model registry', finding: 'No model or threshold change in the period' },
+      { source: 'Pipeline logs', finding: 'No data updates in the period' },
+    ],
+    decision: 'Retrain on the last 60 days (approved by Maya).', outcome: 'Fraud caught back to 78.9%.', followUp: 'Added a monthly check for new spending patterns.' },
+  { id: 'i3', code: 'INC-1952', model: 'credit-limit-v2', title: 'Slow responses, default values used', type: 'Infrastructure', state: 'Resolved', when: '09 Nov',
+    behaviour: 'Feature store timeouts meant the model fell back to default values. The assistant correctly identified infrastructure as the cause.',
+    metric: { k: 'Response time', from: '96 ms', to: '410 ms', after: '101 ms' }, duration: '3 hours', approvedBy: 'Arjun (MLOps)',
+    steps: [
+      { t: 'Detected', at: 'Sat 09 Nov, 10:12', text: 'Response time jumped above 150 ms and suggested limits became unusually flat.' },
+      { t: 'Investigated', at: '10:20', text: '22% of requests timed out on the feature store and used default values. 88% confident it was infrastructure.' },
+      { t: 'Decided', at: '11:05', text: 'MLOps approved moving the feature store cache back to the previous cluster.' },
+      { t: 'Resolved', at: '13:14', text: 'Timeouts dropped to zero and response time returned to 101 ms.' },
+    ],
+    cause: 'A cache cluster change made feature store lookups time out.', confidence: 88,
+    evidence: [
+      { source: 'Monitoring', finding: 'p99 response time 410 ms, up from 96 ms' },
+      { source: 'Server change log', finding: 'Cache moved to a new cluster at 09:58' },
+      { source: 'Feature store', finding: '22% of lookups timed out and fell back to defaults' },
+    ],
+    decision: 'Move the cache back to the previous cluster (approved by Arjun, MLOps).', outcome: 'Response time back to 101 ms, no defaults used.', followUp: 'Alert when more than 1% of lookups use default values.' },
+  { id: 'i4', code: 'INC-1931', model: 'churn-v7', title: 'Precision looked like it dropped', type: 'Late labels', state: 'Closed · no action', when: '02 Nov',
+    behaviour: 'A vendor outage delayed the labels. The assistant recommended waiting, and the metric recovered on its own.',
+    metric: { k: 'Precision', from: '75.8%', to: '61.2%', after: '75.4%' }, duration: '4 days', approvedBy: 'Maya',
+    steps: [
+      { t: 'Detected', at: 'Tue 29 Oct', text: 'Precision appeared to fall by 14 points overnight.' },
+      { t: 'Investigated', at: 'Tue 29 Oct', text: 'Only 38% of labels had arrived, against 95% normally. The drop was a measurement gap, not a model problem.' },
+      { t: 'Decided', at: 'Tue 29 Oct', text: 'Maya agreed to wait for the labels rather than change anything.' },
+      { t: 'Closed', at: 'Sat 02 Nov', text: 'Labels arrived; precision was 75.4% all along.' },
+    ],
+    cause: 'A label vendor outage delayed outcomes, so precision was measured on too few labels.', confidence: 91,
+    evidence: [
+      { source: 'Monitoring', finding: 'Only 38% of labels arrived within 48 hours (normally 95%)' },
+      { source: 'Feature store', finding: 'No change in inputs' },
+    ],
+    decision: 'Wait, no change (agreed by Maya).', outcome: 'Precision confirmed at 75.4% once labels arrived.', followUp: 'Precision is now shown as provisional while labels are late.' },
+  { id: 'i5', code: 'INC-1904', model: 'aml-screen-v3', title: 'Worse results after a Friday release', type: 'Model change', state: 'Resolved', when: '24 Oct',
+    behaviour: 'A new version went out with the wrong calibration. The rollback was recommended with high confidence and approved in 6 minutes.',
+    metric: { k: 'Fraud caught', from: '92.0%', to: '86.3%', after: '92.1%' }, duration: '40 minutes', approvedBy: 'Priya (Compliance)',
+    steps: [
+      { t: 'Detected', at: 'Fri 24 Oct, 18:42', text: 'Detection fell 5.7 points within an hour of releasing v3.1.' },
+      { t: 'Investigated', at: '18:47', text: 'The release used a calibration file from testing. 94% confident it was the release.' },
+      { t: 'Decided', at: '18:53', text: 'Compliance approved rolling back to v3.0 in 6 minutes.' },
+      { t: 'Resolved', at: '19:22', text: 'Detection returned to 92.1%.' },
+    ],
+    cause: 'Version 3.1 shipped with the wrong calibration file.', confidence: 94,
+    evidence: [
+      { source: 'Model registry', finding: 'v3.1 released 18:30 with calibration file calib-test-02' },
+      { source: 'Monitoring', finding: 'Drop began 12 minutes after the release' },
+    ],
+    decision: 'Roll back to v3.0 (approved by Priya, Compliance).', outcome: 'Detection back to 92.1%.', followUp: 'Release checklist now checks the calibration file.' },
 ]
 
 // ---------- feature drift (Feature Store) ----------

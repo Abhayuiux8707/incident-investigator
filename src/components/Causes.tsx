@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { CheckCircle2, ChevronDown, Clock3, Eye, HelpCircle, Loader2, Lock, Minus, Target } from 'lucide-react'
-import { SOURCES, SOURCE_ORDER, type Cause, type CauseId, type Evidence } from '../data'
+import { CheckCircle2, ChevronDown, Clock3, Database, Eye, HelpCircle, Loader2, Lock, Minus, RotateCcw, Target } from 'lucide-react'
+import { SOURCES, SOURCE_ORDER, SOURCE_STEPS, type Cause, type CauseId, type Evidence, type SourceId, type SourceStatus } from '../data'
 import type { Scenario } from '../engine'
+import { FnChip, QueryBlock } from './Query'
 import { Card, CardHeader, Pill, SOURCE_LABEL, STATUS_META, SourceIcon, cx } from '../ui'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
@@ -135,7 +136,7 @@ function CauseDetail({ c, s }: { c: Cause; s: Scenario }) {
         <div data-spot="breakdown">
           <div className="mb-2 text-[12px] font-medium text-muted-foreground">Evidence, and how much each piece moved the confidence</div>
           <ul className="divide-y overflow-hidden rounded-md bg-card ring-1 ring-border">
-            {c.evidence.map((e, i) => <EvidenceRow key={i} e={e} delta={deltas[i]} />)}
+            {c.evidence.map((e, i) => <EvidenceRow key={i} e={e} delta={deltas[i]} causeId={c.id} />)}
           </ul>
           <p className="mt-2.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] text-muted-foreground tabular-nums">
             <span>Starts at {prior}% ({s.causes.length} causes, equally likely)</span>
@@ -163,25 +164,42 @@ function CauseDetail({ c, s }: { c: Cause; s: Scenario }) {
   )
 }
 
-function EvidenceRow({ e, delta }: { e: Evidence; delta: number }) {
-  const [open, setOpen] = useState(false)
+function EvidenceRow({ e, delta, causeId }: { e: Evidence; delta: number; causeId: CauseId }) {
+  const [open, setOpen] = useState<'raw' | 'sql' | null>(null)
   const tone = delta > 0 ? 'text-ok' : delta < 0 ? 'text-bad' : 'text-muted-foreground'
+  const toggle = (k: 'raw' | 'sql') => setOpen(o => (o === k ? null : k))
+  const link = 'whitespace-nowrap rounded-sm text-[11.5px] font-medium text-primary hover:underline'
   return (
-    <li>
-      <button onClick={() => e.detail && setOpen(o => !o)} aria-expanded={e.detail ? open : undefined}
-        className={cx('grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 px-3 py-2.5 text-left @2xl:grid-cols-[124px_minmax(0,1fr)_auto]', e.detail && 'cursor-pointer hover:bg-muted/60')}>
+    <li className="px-3 py-2.5">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-1 @2xl:grid-cols-[124px_minmax(0,1fr)_auto]">
         <span className="col-span-2 flex items-center gap-1.5 text-[12px] text-muted-foreground @2xl:col-span-1 @2xl:pt-px"><SourceIcon id={e.source} size={12} />{SOURCE_LABEL[e.source]}</span>
-        <span className="text-[12.5px] leading-relaxed text-foreground">{e.finding}{e.detail && <span className="ml-1.5 whitespace-nowrap text-[11.5px] font-medium text-primary">{open ? 'Hide raw data' : 'See raw data'}</span>}</span>
+        <div className="min-w-0">
+          <p className="text-[12.5px] leading-relaxed text-foreground">{e.finding}</p>
+          {(e.q || e.detail) && (
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+              {e.q && <FnChip fn={e.q.fn} />}
+              {e.detail && <button type="button" onClick={() => toggle('raw')} aria-expanded={open === 'raw'} className={link}>{open === 'raw' ? 'Hide raw data' : 'Raw data'}</button>}
+              {e.q && <button type="button" onClick={() => toggle('sql')} aria-expanded={open === 'sql'} className={link}>{open === 'sql' ? 'Hide query' : 'See the query'}</button>}
+            </div>
+          )}
+        </div>
         <span className={cx('text-right text-[12.5px] font-semibold tabular-nums', tone)} aria-label={`${delta >= 0 ? 'adds' : 'removes'} ${Math.abs(delta)} points`}>
           {delta === 0 ? '±0' : `${delta > 0 ? '+' : '−'}${Math.abs(delta)}`}
         </span>
-      </button>
-      <AnimatePresence>
-        {open && e.detail && (
-          <motion.pre initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
-            className="mx-3 mb-2.5 overflow-x-auto rounded-sm bg-muted px-3 py-2 font-mono text-[11px] leading-relaxed text-ink2">
-            {e.detail.lines.map((l, i) => <div key={i} className={cx((l.includes('WARN') || l.includes('severe') || l.includes('0.68')) && 'text-warn')}>{l}</div>)}
-          </motion.pre>
+      </div>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div key={open} initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+            className="overflow-hidden @2xl:ml-[140px]">
+            <div className="pt-2">
+              {open === 'raw' && e.detail && (
+                <pre className="overflow-x-auto rounded-md bg-muted px-3 py-2 font-mono text-[11px] leading-relaxed text-ink2">
+                  {e.detail.lines.map((l, i) => <div key={i} className={cx((l.includes('WARN') || l.includes('severe') || l.includes('0.68')) && 'text-warn')}>{l}</div>)}
+                </pre>
+              )}
+              {open === 'sql' && e.q && <QueryBlock q={e.q} file={`INC-2041-${causeId}-${e.source}.sql`} />}
+            </div>
+          </motion.div>
         )}
       </AnimatePresence>
     </li>
@@ -207,25 +225,7 @@ export function Coverage({ s }: { s: Scenario }) {
       <CardHeader icon={<Eye size={15} />} title="Where the assistant looked" subtitle="Anything it couldn’t read lowers its confidence"
         right={notChecked.length ? <Pill tone="warn">{notChecked.length} couldn’t be read</Pill> : busy ? <Pill tone="agent"><Loader2 className="animate-spin" />{read} of 5 read</Pill> : null} />
       <ul className="divide-y px-5 pb-3">
-        {SOURCE_ORDER.map(id => {
-          const st = s.sources[id]
-          const gap = st === 'timeout' || st === 'denied'
-          return (
-            <li key={id} className="flex items-center gap-3 py-2.5">
-              <span className="grid size-7 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"><SourceIcon id={id} size={14} /></span>
-              <div className="min-w-0 flex-1">
-                <div className="text-[13px] font-medium text-foreground">{SOURCES[id].name}</div>
-                <div className={cx('text-[12px] leading-snug', gap ? 'text-warn' : 'text-muted-foreground')}>
-                  {st === 'timeout' ? 'Didn’t respond, so it’s left out' : st === 'denied' ? 'No access, so it’s left out' : SCOPE[id]}
-                </div>
-              </div>
-              {st === 'done' && <CheckCircle2 size={15} className="shrink-0 text-ok" aria-label="Read" />}
-              {(st === 'running' || st === 'queued') && <Loader2 size={15} className="shrink-0 animate-spin text-agent" aria-label="Reading" />}
-              {st === 'timeout' && <Clock3 size={15} className="shrink-0 text-warn" aria-label="Didn’t respond" />}
-              {st === 'denied' && <Lock size={15} className="shrink-0 text-warn" aria-label="No access" />}
-            </li>
-          )
-        })}
+        {SOURCE_ORDER.map(id => <SourceRow key={id} id={id} st={s.sources[id]} />)}
         <li className="flex items-center gap-3 py-2.5">
           <span className="grid size-7 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"><SourceIcon id="user" size={14} /></span>
           <div className="min-w-0 flex-1">
@@ -235,6 +235,61 @@ export function Coverage({ s }: { s: Scenario }) {
           {s.flags.context ? <CheckCircle2 size={15} className="shrink-0 text-ok" aria-label="Added by you" /> : <Minus size={15} className="shrink-0 text-faint" aria-label="Not connected" />}
         </li>
       </ul>
+      <p className="flex items-start gap-2 px-5 pb-4 text-[12px] leading-snug text-muted-foreground">
+        <Database size={13} className="mt-px shrink-0" />All checks ran inside Teradata. No data was extracted.
+      </p>
     </Card></div>
+  )
+}
+
+function SourceRow({ id, st }: { id: SourceId; st: SourceStatus }) {
+  const [open, setOpen] = useState(false)
+  const gap = st === 'timeout' || st === 'denied'
+  const steps = SOURCE_STEPS[id]
+  const canOpen = st === 'done'
+  const body = (
+    <>
+      <span className="grid size-7 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"><SourceIcon id={id} size={14} /></span>
+      <div className="min-w-0 flex-1">
+        <div className="text-[13px] font-medium text-foreground">{SOURCES[id].name}</div>
+        <div className={cx('text-[12px] leading-snug', gap ? 'text-warn' : 'text-muted-foreground')}>
+          {st === 'timeout' ? 'Didn’t respond, so it’s left out' : st === 'denied' ? 'No access, so it’s left out' : SCOPE[id]}
+        </div>
+      </div>
+      {canOpen && <span className="hidden shrink-0 text-[11.5px] text-muted-foreground tabular-nums sm:inline">{steps.length} {steps.length === 1 ? 'query' : 'queries'}</span>}
+      {st === 'done' && <CheckCircle2 size={15} className="shrink-0 text-ok" aria-label="Read" />}
+      {(st === 'running' || st === 'queued') && <Loader2 size={15} className="shrink-0 animate-spin text-agent" aria-label="Reading" />}
+      {st === 'timeout' && <Clock3 size={15} className="shrink-0 text-warn" aria-label="Didn’t respond" />}
+      {st === 'denied' && <Lock size={15} className="shrink-0 text-warn" aria-label="No access" />}
+      {canOpen && <ChevronDown size={14} className={cx('shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} aria-hidden />}
+    </>
+  )
+  return (
+    <li>
+      {canOpen
+        ? <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open} className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-md px-2 py-2.5 text-left hover:bg-muted/60">{body}</button>
+        : <div className="flex items-center gap-3 py-2.5">{body}</div>}
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.ol initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+            className="space-y-2 overflow-hidden pb-3 pl-10" aria-label={`What ran on ${SOURCES[id].name}`}>
+            {steps.map((x, i) => (
+              <li key={i} className="text-[12px] leading-snug">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <FnChip fn={x.fn} />
+                  <span className="text-ink2">{x.what}</span>
+                  <span className="ml-auto text-faint tabular-nums">{(x.ms / 1000).toFixed(1)} s</span>
+                </div>
+                {x.retried && (
+                  <div className="mt-1 flex items-start gap-1.5 text-muted-foreground">
+                    <RotateCcw size={11} className="mt-[3px] shrink-0" />{x.retried}
+                  </div>
+                )}
+              </li>
+            ))}
+          </motion.ol>
+        )}
+      </AnimatePresence>
+    </li>
   )
 }

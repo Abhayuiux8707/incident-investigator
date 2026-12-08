@@ -5,9 +5,10 @@ import {
 } from './data'
 
 export type Stage = 'investigating' | 'findings' | 'decision' | 'executing' | 'monitoring' | 'reopened' | 'resolved'
-export type View = 'investigation' | 'decision' | 'resolution'
+export type View = 'investigation' | 'decision' | 'resolution' | 'audit'
 
-export type MsgAction = { id: string; label: string; primary?: boolean }
+export type MsgCard = { kind: 'trend' } | { kind: 'evidence'; cause: CauseId } | { kind: 'options' }
+export type MsgAction = { id: string; label: string; primary?: boolean; payload?: string }
 export type Bullet = string | { t: string; spot: SpotId }
 export type Msg = {
   id: number
@@ -21,6 +22,7 @@ export type Msg = {
   spot?: SpotId
   headline?: string // short line used when the message surfaces as a nudge
   nudgeActions?: MsgAction[]
+  card?: MsgCard // data shown inside the conversation
   at: number // clock minutes
 }
 export type Nudge = { id: number; title: string; body?: string; tone: Msg['tone']; actions: MsgAction[]; spot?: SpotId }
@@ -31,8 +33,8 @@ export type Spot = { id: SpotId; note: string; step?: string; n: number }
 const MON_0902 = hourToDate(69 + 2 / 60).getTime()
 export const clockDate = (min: number) => new Date(MON_0902 + min * 60_000)
 
-type Flags = { challenged: boolean; context: boolean; reopened: boolean; unblocked: boolean; ravi: 'none' | 'drafting' | 'sent' | 'replied'; round: 1 | 2; disputed: CauseId[] }
-const initialFlags: Flags = { challenged: false, context: false, reopened: false, unblocked: false, ravi: 'none', round: 1, disputed: [] }
+type Flags = { challenged: boolean; context: boolean; reopened: boolean; unblocked: boolean; ravi: 'none' | 'drafting' | 'sent' | 'replied'; round: 1 | 2; disputed: CauseId[]; scheduled: boolean }
+const initialFlags: Flags = { challenged: false, context: false, reopened: false, unblocked: false, ravi: 'none', round: 1, disputed: [], scheduled: false }
 
 export function useScenario() {
   const [variant, setVariantState] = useState<Variant>('standard')
@@ -189,6 +191,11 @@ export function useScenario() {
       if (v === 'low' && id === 'pipelineLogs') { ms = 4200; status = 'timeout' }
       if (v === 'partial' && id === 'infraLog') { ms = 900; status = 'denied' }
       maxMs = Math.max(maxMs, ms)
+      if (id === 'featureStore') later(ms * 0.85, () => {
+        // An honest self-correction: the first call failed, it checked the syntax and ran it again.
+        say({ role: 'agent', kind: 'action', tone: 'warn', text: 'My first feature store query used a wrong argument name. I looked up the syntax and ran it again.' })
+        log('Agent', 'TD_CategoricalSummary failed (wrong argument name); checked the syntax and re-ran it', 'read')
+      })
       later(ms, () => {
         setSources(s => ({ ...s, [id]: status }))
         log('Agent', status === 'done' ? `Read ${SOURCES[id].name}: ${SOURCES[id].result}` : status === 'timeout' ? `${SOURCES[id].name} didn’t respond within 30 s` : `${SOURCES[id].name}: no access`, 'read')
@@ -224,6 +231,7 @@ export function useScenario() {
           { t: 'The update couldn’t recognise 14,203 merchant codes, so it marked them as missing.', spot: 'cause-pipeline' },
           { t: 'The model and its threshold haven’t changed.', spot: 'matrix' },
           ...(v === 'partial' ? [{ t: 'I couldn’t read the server change log (no access), so I haven’t ruled out the server upgrade.', spot: 'coverage' as SpotId }] : [])],
+          card: { kind: 'trend' },
           actions: [{ id: 'options', label: 'See fix options', primary: true }, { id: 'challenge-menu', label: 'I disagree' }, { id: 'context', label: 'Add what I know' }],
           nudgeActions: [{ ...walk, primary: true }, { id: 'options', label: 'See fix options' }] })
       }
@@ -245,7 +253,15 @@ export function useScenario() {
     if (id === 'show') { show(payload as SpotId); return }
     if (id === 'tour') { setNudge(null); walkthrough(); return }
     if (id === 'open') { setPanelOpen(true); return }
-    if (id === 'challenge-menu') { setView('investigation'); setFocusCause('pipeline'); window.dispatchEvent(new CustomEvent('open-challenge', { detail: 'pipeline' })); return }
+    if (id === 'challenge-menu') {
+      // Disagreeing from the conversation stays in the conversation: the assistant asks, Maya picks.
+      setPanelOpen(true)
+      const others = [...causesFor(variantRef.current, flagsRef.current)].sort((a, b) => b.confidence - a.confidence).slice(1)
+      say({ role: 'user', text: 'I disagree.' })
+      say({ role: 'agent', text: 'Fair enough. What do you think caused it? I’ll check it again and show you what I find.',
+        actions: [...others.slice(0, 3).map(c => ({ id: 'challenge-cause', payload: c.id, label: `${c.title} · ${c.confidence}%` })), { id: 'context', label: 'I know something the sources don’t' }] })
+      return
+    }
     if (id === 'challenge-cause') {
       const c = payload as CauseId
       if (c === 'infra') return act('challenge')
@@ -265,7 +281,6 @@ export function useScenario() {
         say({ role: 'agent', tone: 'ok', headline: 'The logs confirm it: I’m now 72% sure', text: 'The pipeline update at 02:00 couldn’t recognise 14,203 merchant codes. That moves me from 46% to 72% sure it’s the cause.',
           bullets: [{ t: 'See how each piece of evidence changed my confidence', spot: 'breakdown' }],
           actions: [{ id: 'options', label: 'See fix options', primary: true }, { id: 'challenge-menu', label: 'I disagree' }] })
-        show('cause-pipeline')
       })
       return
     }
@@ -278,7 +293,6 @@ export function useScenario() {
         did('Split 412k affected transactions by merchant group', 'matrix')
         say({ role: 'agent', tone: 'ok', headline: 'It’s mainly the pipeline update (72%)', text: 'Only 18% of the affected transactions come from the new promotion merchants. Most are long-standing merchants whose codes changed in the update. So the pipeline update is the main cause, and the promotion is a small factor.',
           actions: [{ id: 'options', label: 'See fix options', primary: true }, { id: 'challenge-menu', label: 'I disagree' }, { id: 'context', label: 'Add what I know' }] })
-        show('matrix')
       })
       return
     }
@@ -288,7 +302,6 @@ export function useScenario() {
       log('Maya', 'Disagreed: suggested the server upgrade as the cause', 'decision')
       setBusy('Re-checking server speed and errors, 01:30–03:00')
       setSources(s => ({ ...s, infraLog: v === 'partial' ? 'denied' : 'running', monitoring: 'running' }))
-      show('latency', { keep: true })
       did('Added server response time to the timeline', 'latency')
       later(2600, () => {
         tick(3)
@@ -296,7 +309,6 @@ export function useScenario() {
         setBusy(null)
         setFlags(x => ({ ...x, challenged: true }))
         log('Agent', 'Re-checked the server upgrade at the owner’s request', 'read')
-        show('cause-infra')
         if (v === 'partial') {
           say({ role: 'agent', tone: 'warn', headline: 'I can’t rule out the server upgrade', text: 'I don’t have access to the server change log, so I can’t check it directly.', bulletsLabel: 'What I could check', bullets: [
             { t: 'Server response time stayed flat (41 ms vs 40 ms normally), and errors didn’t change.', spot: 'latency' },
@@ -304,8 +316,7 @@ export function useScenario() {
             'It’s worth confirming with MLOps before ruling it out.'],
             actions: [{ id: 'ravi', label: 'Ask Ravi to confirm', primary: true }, { id: 'context', label: 'Add what I know' }, { id: 'options', label: 'See fix options' }] })
         } else {
-          say({ role: 'agent', headline: 'I checked again: it doesn’t look like the server upgrade', text: 'I looked at the server’s speed and errors around the upgrade. The evidence doesn’t point to it.', bulletsLabel: 'What I looked at', bullets: [
-            { t: 'Server response time stayed flat: 41 ms vs 40 ms normally. No change in errors.', spot: 'latency' },
+          say({ role: 'agent', card: { kind: 'evidence', cause: 'infra' }, headline: 'I checked again: it doesn’t look like the server upgrade', text: 'I looked at the server’s speed and errors around the upgrade. The evidence doesn’t point to it.', bulletsLabel: 'What I looked at', bullets: [
             { t: 'A server problem would usually affect many inputs. Only merchant category changed.', spot: 'drift' },
             { t: 'The drop lines up with the pipeline update (02:00), not the server upgrade (01:45).', spot: 'onset-gap' },
             'I could still be missing something these metrics don’t show.'],
@@ -323,15 +334,18 @@ export function useScenario() {
       later(1800, () => {
         tick(2); setBusy(null)
         setFlags(x => ({ ...x, disputed: [...x.disputed, c] }))
-        const ev = causesFor(variantRef.current, flagsRef.current).find(x => x.id === c)?.evidence ?? []
-        say({ role: 'agent', headline: 'I checked again: the evidence still points away from it', text: 'I looked at this cause again. The evidence still points away from it.', bulletsLabel: 'What I looked at',
-          bullets: [...ev.map(e => ({ t: e.finding, spot: 'matrix' as SpotId })), 'If you know something these sources don’t show, tell me and I’ll take it into account.'],
+        say({ role: 'agent', card: { kind: 'evidence', cause: c }, headline: 'I checked again: the evidence still points away from it', text: 'I looked at this cause again. Here is what I found. If you know something these sources don’t show, tell me and I’ll take it into account.',
           actions: [{ id: 'options', label: 'See fix options', primary: true }, { id: 'context', label: 'Add what I know' }] })
-        show('matrix')
       })
       return
     }
     if (id === 'ravi') { setFlags(x => ({ ...x, ravi: 'drafting' })); return }
+    if (id === 'schedule-check') {
+      setFlags(x => ({ ...x, scheduled: true }))
+      log('Maya', 'Approved a scheduled check: alert if more than 5% of merchant categories are missing, every hour', 'decision')
+      log('Agent', 'Created the scheduled check merchant_category_missing (hourly, read-only)', 'write')
+      return
+    }
     if (id === 'ravi-cancel') { setFlags(x => ({ ...x, ravi: 'none' })); return }
     if (id === 'ravi-send') {
       setFlags(x => ({ ...x, ravi: 'sent' })); tick(1)
@@ -367,7 +381,7 @@ export function useScenario() {
       setStage('decision'); setView('decision'); setChosen(f.round === 2 ? 'restoreThreshold' : 'revert'); tick(1)
       did('Tested each option on the last 56 hours of real traffic')
       if (f.round === 1) {
-        say({ role: 'agent', text: 'I recommend undoing the pipeline update. It brings precision back the most today, it’s low risk, and it can be reversed in one step.', bullets: ['I replayed the last 56 hours of traffic through each option. Real results may differ by about half a point.'], bulletsLabel: 'How I estimated this' })
+        say({ role: 'agent', text: 'I recommend undoing the pipeline update. It brings precision back the most today, it’s low risk, and it can be reversed in one step.', card: { kind: 'options' } })
       } else {
         say({ role: 'agent', text: 'Removing the hidden threshold setting should bring precision back to about 90.4%. The pipeline undo stays in place.' })
       }
@@ -500,3 +514,12 @@ function allSources(s: SourceStatus): Record<SourceId, SourceStatus> {
 }
 
 export type Scenario = ReturnType<typeof useScenario>
+
+// One line on what the assistant is doing, for the alert list and the incident page.
+export function stageLabel(s: Scenario) {
+  if (s.busy) return 'Assistant is investigating…'
+  return ({
+    investigating: 'Assistant is investigating…', findings: s.flags.round === 2 ? 'Found what it missed' : 'Likely cause found', decision: 'Waiting for your decision',
+    executing: 'Applying your approved fix', monitoring: 'Watching recovery', reopened: 'Fix didn’t work · reopened', resolved: 'Resolved',
+  } as const)[s.stage]
+}

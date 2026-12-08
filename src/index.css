@@ -6,7 +6,7 @@
 /* ------------------------------------------------------------------ tokens
    shadcn/ui variables. Primary = Teradata blue #3458F4, font = Inter. */
 :root {
-  --radius: 0.375rem;
+  --radius: 0.5rem;
 
   --background: oklch(1 0 0);
   --foreground: oklch(0.21 0.02 265);
@@ -211,22 +211,19 @@
 }
 
 /* 1px gradient hairline for assistant surfaces: brand blue fading to a cool violet, static */
-.agent-border { position: relative; border-color: transparent !important; }
-.agent-border::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  padding: 1px;
-  border-radius: inherit;
-  background-image: linear-gradient(120deg,
-    color-mix(in oklab, var(--primary) 75%, transparent) 0%,
-    color-mix(in oklab, var(--primary) 18%, transparent) 45%,
-    color-mix(in oklab, #8b7cf6 45%, transparent) 100%);
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
+.agent-border {
+  position: relative;
+  border-color: transparent !important;
+  /* no stroke: a soft blue/violet glow that slowly travels around the card */
+  animation: agent-orbit 8s linear infinite;
 }
+@keyframes agent-orbit {
+  0%, 100% { box-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground) 5%, transparent), 0 -10px 28px -14px color-mix(in oklch, var(--primary) 30%, transparent), 0 10px 28px -14px color-mix(in oklch, #a855f7 26%, transparent); }
+  25% { box-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground) 5%, transparent), 12px 0 28px -14px color-mix(in oklch, var(--primary) 30%, transparent), -12px 0 28px -14px color-mix(in oklch, #a855f7 26%, transparent); }
+  50% { box-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground) 5%, transparent), 0 10px 28px -14px color-mix(in oklch, var(--primary) 30%, transparent), 0 -10px 28px -14px color-mix(in oklch, #a855f7 26%, transparent); }
+  75% { box-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground) 5%, transparent), -12px 0 28px -14px color-mix(in oklch, var(--primary) 30%, transparent), 12px 0 28px -14px color-mix(in oklch, #a855f7 26%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { .agent-border { animation: none; box-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground) 5%, transparent), 0 10px 28px -14px color-mix(in oklch, var(--primary) 26%, transparent); } }
 
 /* rotating halo used while the assistant is working */
 .agent-halo { position: absolute; inset: -3px; border-radius: 9999px; overflow: hidden; }
@@ -271,3 +268,27 @@
 .meter-fill { animation: meter-grow .7s cubic-bezier(.2,.7,.2,1) both; transform-origin: left; transition: opacity .2s; }
 @keyframes meter-grow { from { transform: scaleX(0) } to { transform: scaleX(1) } }
 @media (prefers-reduced-motion: reduce) { .meter-fill { animation: none } }
+
+/* ---------- micro-interactions ---------- */
+[data-slot="button"], button { -webkit-tap-highlight-color: transparent; }
+[data-slot="button"]:not(:disabled):active { transform: scale(0.97); }
+[data-slot="button"] { transition-property: color, background-color, border-color, box-shadow, transform, opacity; transition-duration: 150ms; }
+/* the lens glances around while the assistant works */
+.agent-gradient[data-busy="true"] .agent-pupil { animation: agent-glance 2.4s ease-in-out infinite; transform-origin: 12px 12px; }
+@keyframes agent-glance { 0%,100% { transform: translate(0,0) } 25% { transform: translate(1.6px,-0.8px) } 60% { transform: translate(-1.6px,0.6px) } }
+/* mic: soft pulse while listening */
+.mic-live { position: relative; }
+.mic-live::after { content: ""; position: absolute; inset: -3px; border-radius: 8px; box-shadow: 0 0 0 0 color-mix(in oklch, var(--bad) 45%, transparent); animation: mic-pulse 1.4s ease-out infinite; }
+@keyframes mic-pulse { to { box-shadow: 0 0 0 8px transparent; } }
+.voice-bars span { display: inline-block; width: 2px; border-radius: 2px; background: currentColor; animation: voice 0.9s ease-in-out infinite; }
+.voice-bars span:nth-child(2) { animation-delay: .15s } .voice-bars span:nth-child(3) { animation-delay: .3s } .voice-bars span:nth-child(4) { animation-delay: .45s }
+@keyframes voice { 0%,100% { height: 3px } 50% { height: 11px } }
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="button"]:not(:disabled):active { transform: none; }
+  .agent-pupil, .mic-live::after, .voice-bars span { animation: none !important; }
+}
+
+/* KPI visuals grow in once */
+.bar-grow { transform-origin: bottom; animation: bar-in 0.6s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes bar-in { from { transform: scaleY(0); } }
+@media (prefers-reduced-motion: reduce) { .bar-grow { animation: none; } }

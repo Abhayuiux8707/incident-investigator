@@ -72,7 +72,7 @@ export function RecommendCard({ s }: { s: Scenario }) {
                 <div>
                   <div className="text-[12px] font-medium text-muted-foreground">Suggested next step</div>
                   <div className="mt-0.5 text-[16px] font-semibold">{opt.title}</div>
-                  <p className="mt-0.5 text-[12.5px] text-muted-foreground">Expected precision <span className="font-semibold tabular-nums text-foreground">{opt.precision}%</span> within 2 hours · can be undone in one step</p>
+                  <p className="mt-0.5 text-[12.5px] text-muted-foreground">Estimated precision <span className="font-semibold tabular-nums text-foreground">≈{opt.precision}%</span> within 2 hours · can be undone in one step</p>
                 </div>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-3">

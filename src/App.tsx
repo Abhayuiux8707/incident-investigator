@@ -1,38 +1,39 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Bell, Boxes, FlaskConical, Gauge, LayoutGrid, Moon, RotateCcw, ScrollText, Send, Settings, ShieldCheck, Sun } from 'lucide-react'
+import { ChevronLeft, Bell, Boxes, ChevronsUpDown, FlaskConical, Gauge, House, Moon, RotateCcw, Send, Settings, Sun } from 'lucide-react'
 import { useScenario, type Scenario } from './engine'
-import { BASE_RECALL, OTHER_INCIDENTS, SOURCES, SOURCE_ORDER, VARIANTS, fmt, hourToDate, type TZ } from './data'
+import { BASE_RECALL, OTHER_INCIDENTS, VARIANTS, fmt, hourToDate, type TZ } from './data'
 import { Timeline } from './components/Timeline'
 import { Causes, Coverage } from './components/Causes'
 import { AgentPanel } from './components/AgentPanel'
 import { AgentLauncher } from './components/AgentLauncher'
 import { ApprovalSheet, DecisionRoom } from './components/Decision'
+import { PastIncidentPage } from './components/PastIncident'
+import { ModelsPage, MonitoringPage } from './components/ModelPages'
 import { AuditTable, Execution, Resolution } from './components/Outcome'
 import { Spotlight } from './components/Spotlight'
+import { HomePage, IncidentsPage } from './components/Home'
 import { DriftChart, RecommendCard, Section } from './components/Reasoning'
-import { PrecisionSparkline } from './components/charts'
-import { Button, Pill, SourceIcon, cx, useMedia } from './ui'
+import { Button, cx, useMedia } from './ui'
 import { useTheme } from './theme'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger } from '@/components/ui/sidebar'
+import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger } from '@/components/ui/sidebar'
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
 import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { Badge } from '@/components/ui/badge'
+
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
 const PANEL_W = 400
 
 export default function App() {
   const s = useScenario()
-  const [tz, setTz] = useState<TZ>('IST')
-  const [auditOpen, setAuditOpen] = useState(false)
+  const tz: TZ = 'IST'
   const [preview, setPreview] = useState<string | null>(null)
+  const openPast = (id: string) => { setPreview(id); setPage('past') }
   const [theme, setTheme] = useTheme()
   // Wide screens: the assistant docks beside the work. Narrower: it slides over the page.
   const canDock = useMedia('(min-width: 1200px)')
@@ -41,16 +42,30 @@ export default function App() {
   // While the assistant is open on mid-size screens, the sidebar folds to icons to give the work room.
   useEffect(() => { if (!roomy) setNavOpen(!s.panelOpen) }, [s.panelOpen, roomy])
   const toggleTheme = () => setTheme(theme === 'light' ? 'dark' : 'light')
+  // Maya lands on Home, where alerts are listed. Anything the assistant points at
+  // (a walkthrough step, a fix option, an approval) takes her into the incident.
+  const [page, setPage] = useState<Page>('home')
+  const sig = `${s.spot?.n ?? ''}|${s.view}|${s.approvalOpen}`
+  const lastSig = useRef(sig)
+  useEffect(() => { if (sig !== lastSig.current) { lastSig.current = sig; if (s.spot || s.approvalOpen || s.view !== 'investigation') setPage('incident') } }, [sig, s.spot, s.approvalOpen, s.view])
+  const openIncident = () => setPage('incident')
+  useEffect(() => { document.title = page === 'incident' ? 'INC-2041 · Fraud model precision dropped' : `${CRUMB[page]} · Model monitoring` }, [page])
 
   return (
     <TooltipProvider delayDuration={300}>
       <SidebarProvider open={navOpen} onOpenChange={setNavOpen} className="h-svh overflow-hidden" style={{ '--sidebar-width': '16rem' } as React.CSSProperties}>
-        <AppSidebar s={s} theme={theme} onTheme={toggleTheme} onPreview={setPreview} />
+        <AppSidebar s={s} page={page} onPage={setPage} theme={theme} onTheme={toggleTheme} />
         <SidebarInset className="@container min-w-0 overflow-hidden">
-          <SiteHeader s={s} tz={tz} setTz={setTz} onAudit={() => setAuditOpen(true)} />
+          <SiteHeader page={page} onPage={setPage} past={preview} />
           <div className="min-h-0 flex-1 overflow-y-auto">
-            <PageHeader s={s} />
-            <div className="mx-auto max-w-[1240px] space-y-5 px-4 pt-6 pb-28 @3xl:px-6">
+            {page === 'home' && <div className="max-w-[1600px] px-4 pt-6 pb-28 @3xl:px-6 @6xl:px-12"><HomePage s={s} onOpen={openIncident} onPreview={openPast} onAllIncidents={() => setPage('incidents')} /></div>}
+            {page === 'incidents' && <div className="max-w-[1600px] px-4 pt-6 pb-28 @3xl:px-6 @6xl:px-12"><IncidentsPage s={s} onOpen={openIncident} onPreview={openPast} /></div>}
+            {page === 'past' && preview && <div className="max-w-[1600px] px-4 pt-6 pb-28 @3xl:px-6 @6xl:px-12"><PastIncidentPage id={preview} onBack={() => setPage('incidents')} /></div>}
+            {page === 'models' && <div className="max-w-[1600px] px-4 pt-6 pb-28 @3xl:px-6 @6xl:px-12"><ModelsPage s={s} onOpenIncident={openIncident} /></div>}
+            {page === 'monitoring' && <div className="max-w-[1600px] px-4 pt-6 pb-28 @3xl:px-6 @6xl:px-12"><MonitoringPage s={s} /></div>}
+            {page === 'incident' && <>
+            <PageHeader s={s} onBack={() => setPage('incidents')} />
+            <div className="max-w-[1600px] space-y-5 px-4 pt-6 pb-28 @3xl:px-6 @6xl:px-12">
               <AnimatePresence mode="wait">
                 <motion.div key={s.view + (s.stage === 'reopened' ? 'r' : '')} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.18 }} className="space-y-5">
                   {s.view === 'investigation' && <InvestigationView s={s} tz={tz} />}
@@ -60,11 +75,12 @@ export default function App() {
                     </>
                   )}
                   {s.view === 'resolution' && <Resolution s={s} tz={tz} />}
+                  {s.view === 'audit' && <AuditTable s={s} tz={tz} />}
                 </motion.div>
               </AnimatePresence>
             </div>
+            </>}
           </div>
-          <PrototypeControls s={s} />
         </SidebarInset>
 
         {canDock ? (
@@ -90,34 +106,32 @@ export default function App() {
       <Spotlight s={s} />
       <ApprovalSheet s={s} />
       <RaviDraft s={s} />
-      <AuditDrawer open={auditOpen} onClose={() => setAuditOpen(false)} s={s} tz={tz} />
-      <IncidentPreview id={preview} onClose={() => setPreview(null)} />
     </TooltipProvider>
   )
 }
 
 // ------------------------------------------------------------------ chrome (shadcn Sidebar, dashboard-01 pattern)
-const NAV = [
-  { I: LayoutGrid, l: 'Overview' },
-  { I: Boxes, l: 'Models' },
-  { I: Gauge, l: 'Monitoring' },
-  { I: Bell, l: 'Incidents', active: true },
-  { I: FlaskConical, l: 'Experiments' },
+// The sidebar only navigates. Alerts live on Home, and account things (theme, settings)
+// live in the account menu at the bottom, so the rail stays quiet.
+type Page = 'home' | 'incidents' | 'incident' | 'past' | 'models' | 'monitoring'
+const NAV: { I: typeof House; l: string; p: Page }[] = [
+  { I: House, l: 'Home', p: 'home' },
+  { I: Bell, l: 'Incidents', p: 'incidents' },
+  { I: Boxes, l: 'Models', p: 'models' },
+  { I: Gauge, l: 'Monitoring', p: 'monitoring' },
 ]
 const activeCls = 'data-[active=true]:bg-primary/10 data-[active=true]:text-primary data-[active=true]:font-medium'
 
-function AppSidebar({ s, theme, onTheme, onPreview }: { s: Scenario; theme: string; onTheme: () => void; onPreview: (id: string) => void }) {
-  const live = s.stage !== 'resolved'
+function AppSidebar({ s, page, onPage, theme, onTheme }: { s: Scenario; page: Page; onPage: (p: Page) => void; theme: string; onTheme: () => void }) {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton size="lg" tooltip="Model monitoring">
+            <SidebarMenuButton size="lg" tooltip="Model monitoring" onClick={() => onPage('home')}>
               <div className="grid size-8 shrink-0 place-items-center rounded-md bg-foreground text-sm font-bold text-background">M</div>
               <div className="grid flex-1 text-left leading-tight">
                 <span className="truncate text-sm font-semibold">Model monitoring</span>
-                <span className="truncate text-xs text-muted-foreground">Card fraud · Production</span>
               </div>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -125,32 +139,16 @@ function AppSidebar({ s, theme, onTheme, onPreview }: { s: Scenario; theme: stri
       </SidebarHeader>
 
       <SidebarContent className="[scrollbar-width:thin]">
-        <SidebarGroup>
-          <SidebarGroupLabel>Workspace</SidebarGroupLabel>
-          <SidebarMenu>
-            {NAV.map(({ I, l, active }) => (
-              <SidebarMenuItem key={l}>
-                <SidebarMenuButton tooltip={l} isActive={active} className={activeCls}><I /><span>{l}</span></SidebarMenuButton>
-                {l === 'Incidents' && live && <SidebarMenuBadge className="rounded-sm bg-bad-soft text-bad peer-data-[active=true]/menu-button:text-bad">1</SidebarMenuBadge>}
-              </SidebarMenuItem>
-            ))}
-          </SidebarMenu>
-        </SidebarGroup>
-
-        <SidebarGroup className="group-data-[collapsible=icon]:hidden">
-          <SidebarGroupLabel>Recent incidents</SidebarGroupLabel>
-          <SidebarMenu>
-            {OTHER_INCIDENTS.map(i => (
-              <SidebarMenuItem key={i.id}>
-                <SidebarMenuButton size="lg" onClick={() => onPreview(i.id)} className="h-auto items-start py-2">
-                  <div className="grid min-w-0 flex-1 gap-0.5 text-left leading-snug">
-                    <span className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground"><span className="truncate">{i.model}</span><span className="shrink-0">{i.when}</span></span>
-                    <span className="truncate text-[13px]">{i.title}</span>
-                    <span className="text-[11px] text-muted-foreground">{i.type} · {i.state}</span>
-                  </div>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            ))}
+        <SidebarGroup className="px-3 py-3">
+          <SidebarMenu className="gap-1.5">
+            {NAV.map(({ I, l, p }) => {
+              const active = page === p || (p === 'incidents' && page === 'incident')
+              return (
+                <SidebarMenuItem key={l}>
+                  <SidebarMenuButton tooltip={l} isActive={active} aria-current={active ? 'page' : undefined} onClick={() => onPage(p)} className={cx('h-9 px-2.5 text-[13.5px] [&>svg]:size-[18px]', activeCls)}><I /><span>{l}</span></SidebarMenuButton>
+                </SidebarMenuItem>
+              )
+            })}
           </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>
@@ -158,21 +156,41 @@ function AppSidebar({ s, theme, onTheme, onPreview }: { s: Scenario; theme: stri
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton tooltip={theme === 'light' ? 'Dark theme' : 'Light theme'} onClick={onTheme} aria-label={theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'}>
-              {theme === 'light' ? <Moon /> : <Sun />}<span>{theme === 'light' ? 'Dark theme' : 'Light theme'}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton tooltip="Settings"><Settings /><span>Settings</span></SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton size="lg" tooltip="Maya · Data scientist">
-              <Avatar className="size-8 rounded-md"><AvatarFallback className="rounded-md bg-warn-soft text-xs font-semibold text-warn">M</AvatarFallback></Avatar>
-              <div className="grid flex-1 text-left leading-tight">
-                <span className="truncate text-sm font-medium">Maya</span>
-                <span className="truncate text-xs text-muted-foreground">Data scientist · Fraud</span>
-              </div>
-            </SidebarMenuButton>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <SidebarMenuButton size="lg" tooltip="Maya · account" className="data-[state=open]:bg-sidebar-accent">
+                  <Avatar className="size-8 rounded-md"><AvatarFallback className="rounded-md bg-warn-soft text-xs font-semibold text-warn">M</AvatarFallback></Avatar>
+                  <div className="grid flex-1 text-left leading-tight">
+                    <span className="truncate text-sm font-medium">Maya</span>
+                    <span className="truncate text-xs text-muted-foreground">Data scientist · Fraud</span>
+                  </div>
+                  <ChevronsUpDown className="ml-auto size-4 text-muted-foreground" />
+                </SidebarMenuButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" align="start" className="w-(--radix-dropdown-menu-trigger-width) min-w-56">
+                <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Signed in as Maya</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={onTheme}>{theme === 'light' ? <Moon /> : <Sun />}{theme === 'light' ? 'Dark theme' : 'Light theme'}</DropdownMenuItem>
+                <DropdownMenuItem><Settings />Settings</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger><FlaskConical />Demo scenario</DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent className="w-72">
+                    <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Prototype · simulated data</DropdownMenuLabel>
+                    <DropdownMenuRadioGroup value={s.variant} onValueChange={v => s.setVariant(v as typeof s.variant)}>
+                      {VARIANTS.map(v => (
+                        <DropdownMenuRadioItem key={v.id} value={v.id} className="items-start">
+                          <div><div className="text-[13px]">{v.label}</div><div className="text-[11.5px] text-muted-foreground">{v.hint}</div></div>
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onSelect={() => s.setSpeed(s.speed === 1 ? 2 : 1)}><Gauge />Speed: {s.speed}× (switch to {s.speed === 1 ? 2 : 1}×)</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => s.restart()}><RotateCcw />Restart demo</DropdownMenuItem>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
@@ -181,67 +199,77 @@ function AppSidebar({ s, theme, onTheme, onPreview }: { s: Scenario; theme: stri
   )
 }
 
-export function stageLabel(s: Scenario) {
-  if (s.busy) return 'Assistant is investigating…'
-  return ({
-    investigating: 'Assistant is investigating…', findings: s.flags.round === 2 ? 'Found what it missed' : 'Likely cause found', decision: 'Waiting for your decision',
-    executing: 'Applying your approved fix', monitoring: 'Watching recovery', reopened: 'Fix didn’t work · reopened', resolved: 'Resolved',
-  } as const)[s.stage]
-}
-
-function SiteHeader({ s, tz, setTz, onAudit }: { s: Scenario; tz: TZ; setTz: (t: TZ) => void; onAudit: () => void }) {
+// The global bar carries only where you are. Page actions live with the page.
+const CRUMB: Record<Page, string> = { home: 'Home', incidents: 'Incidents', incident: 'INC-2041', past: 'Past incident', models: 'Models', monitoring: 'Monitoring' }
+function SiteHeader({ page, onPage, past }: { page: Page; onPage: (p: Page) => void; past: string | null }) {
+  const pi = OTHER_INCIDENTS.find(x => x.id === past)
   return (
-    <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-background px-4 @3xl:px-6">
+    <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-background px-4 @3xl:px-6 @6xl:px-12">
       <SidebarTrigger className="-ml-1" />
       <Separator orientation="vertical" className="mx-1 data-[orientation=vertical]:h-4" />
       <Breadcrumb className="min-w-0">
         <BreadcrumbList className="flex-nowrap whitespace-nowrap">
-          <BreadcrumbItem className="hidden @2xl:inline-flex"><BreadcrumbLink asChild><button>Models</button></BreadcrumbLink></BreadcrumbItem>
-          <BreadcrumbSeparator className="hidden @2xl:block" />
-          <BreadcrumbItem className="hidden @lg:inline-flex"><BreadcrumbLink asChild><button className="font-mono text-[13px]">fraud-score-v4.2</button></BreadcrumbLink></BreadcrumbItem>
-          <BreadcrumbSeparator className="hidden @lg:block" />
-          <BreadcrumbItem><BreadcrumbPage className="font-mono text-[13px]">INC-2041</BreadcrumbPage></BreadcrumbItem>
+          <BreadcrumbItem className="hidden @lg:inline-flex">
+            {page === 'home' ? <BreadcrumbPage>Card fraud · Production</BreadcrumbPage> : <BreadcrumbLink asChild><button onClick={() => onPage('home')}>Card fraud · Production</button></BreadcrumbLink>}
+          </BreadcrumbItem>
+          {page === 'incident' && <>
+            <BreadcrumbSeparator className="hidden @lg:block" />
+            <BreadcrumbItem><BreadcrumbLink asChild><button onClick={() => onPage('incidents')}>Incidents</button></BreadcrumbLink></BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem className="min-w-0"><BreadcrumbPage className="truncate"><span className="font-mono text-[13px]">INC-2041</span><span className="hidden text-muted-foreground @2xl:inline"> · Fraud model precision dropped</span></BreadcrumbPage></BreadcrumbItem>
+          </>}
+          {page === 'past' && pi && <>
+            <BreadcrumbSeparator className="hidden @lg:block" />
+            <BreadcrumbItem><BreadcrumbLink asChild><button onClick={() => onPage('incidents')}>Incidents</button></BreadcrumbLink></BreadcrumbItem>
+            <BreadcrumbSeparator />
+            <BreadcrumbItem className="min-w-0"><BreadcrumbPage className="truncate"><span className="font-mono text-[13px]">{pi.code}</span><span className="hidden text-muted-foreground @2xl:inline"> · {pi.title}</span></BreadcrumbPage></BreadcrumbItem>
+          </>}
+          {page !== 'incident' && page !== 'past' && page !== 'home' && <>
+            <BreadcrumbSeparator className="hidden @lg:block" />
+            <BreadcrumbItem><BreadcrumbPage>{CRUMB[page]}</BreadcrumbPage></BreadcrumbItem>
+          </>}
+          {page === 'home' && <BreadcrumbItem className="@lg:hidden"><BreadcrumbPage>Home</BreadcrumbPage></BreadcrumbItem>}
         </BreadcrumbList>
       </Breadcrumb>
-      <div className="ml-auto flex items-center gap-2">
-        <ToggleGroup type="single" value={tz} onValueChange={v => v && setTz(v as TZ)} variant="outline" size="sm" aria-label="Time zone" className="hidden @md:flex">
-          {(['IST', 'UTC'] as TZ[]).map(t => <ToggleGroupItem key={t} value={t} className="h-8 px-2.5 text-xs">{t}</ToggleGroupItem>)}
-        </ToggleGroup>
-        <AccessMenu />
-        <Button size="sm" variant="secondary" onClick={onAudit} className="h-8 text-xs" aria-label="Audit log"><ScrollText /><span className="hidden @2xl:inline">Audit log</span><Badge variant="secondary" className="h-5 rounded-sm px-1.5 font-mono text-[10.5px]">{s.audit.length}</Badge></Button>
-      </div>
     </header>
   )
 }
 
-function PageHeader({ s }: { s: Scenario }) {
+
+function PageHeader({ s, onBack }: { s: Scenario; onBack: () => void }) {
   const steps = ['Detect', 'Investigate', 'Decide', 'Approve', 'Monitor', 'Resolve']
   const idx = { investigating: 1, findings: 1, reopened: 1, decision: 2, executing: 3, monitoring: 4, resolved: 5 }[s.stage] + (s.stage === 'resolved' ? 1 : 0)
   const tabs: { id: Scenario['view']; label: string; enabled: boolean }[] = [
     { id: 'investigation', label: 'Investigation', enabled: true },
     { id: 'decision', label: 'Fix options', enabled: s.approved.length > 0 || ['decision', 'executing', 'monitoring', 'reopened'].includes(s.stage) },
     { id: 'resolution', label: 'Outcome', enabled: s.stage === 'resolved' },
+    { id: 'audit', label: `Audit log · ${s.audit.length}`, enabled: true },
   ]
   return (
     <div className="border-b bg-background">
-      <div className="mx-auto max-w-[1240px] px-4 pt-6 @3xl:px-6">
+      <div className="max-w-[1600px] px-4 pt-6 @3xl:px-6 @6xl:px-12">
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-          <div className="min-w-0">
+          <div className="flex min-w-0 items-start gap-2">
+            <Button variant="ghost" size="sm" className="-ml-2 mt-0.5 size-8 p-0" onClick={onBack} aria-label="Back to incidents" title="Back to incidents"><ChevronLeft className="size-5" /></Button>
+            <div className="min-w-0">
             <h1 className="text-[22px] font-semibold tracking-tight @3xl:text-2xl">Fraud model precision dropped</h1>
             <p className="mt-1 text-sm text-muted-foreground">fraud-score-v4.2 · real-time card scoring · Owner: <span className="text-foreground">Maya (you)</span></p>
+            </div>
           </div>
           <Progress steps={steps} idx={idx} bad={s.stage === 'reopened'} />
         </div>
-        <Tabs value={s.view} onValueChange={v => s.setView(v as Scenario['view'])} className="mt-4">
-          <TabsList variant="line" aria-label="Views" className="h-auto gap-5 p-0">
-            {tabs.map(t => (
-              <TabsTrigger key={t.id} value={t.id} disabled={!t.enabled}
-                className="flex-none rounded-none px-0 pt-1 pb-3 text-sm group-data-[orientation=horizontal]/tabs:after:bottom-[-1px] data-[state=active]:after:bg-primary">
-                {t.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
+        <div className="mt-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+          <Tabs value={s.view} onValueChange={v => s.setView(v as Scenario['view'])}>
+            <TabsList variant="line" aria-label="Views" className="h-auto gap-5 p-0">
+              {tabs.map(t => (
+                <TabsTrigger key={t.id} value={t.id} disabled={!t.enabled}
+                  className="flex-none rounded-none px-0 pt-1 pb-3 text-sm group-data-[orientation=horizontal]/tabs:after:bottom-[-1px] data-[state=active]:after:bg-primary">
+                  {t.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        </div>
       </div>
     </div>
   )
@@ -277,27 +305,22 @@ function Progress({ steps, idx, bad }: { steps: string[]; idx: number; bad: bool
 // ------------------------------------------------------------------ situation: how serious, in one glance
 // The one place the headline numbers live. Everything below explains them.
 function Situation({ s, tz }: { s: Scenario; tz: TZ }) {
-  const kpis: { k: string; v: string; sub: string; tone?: 'bad'; spark?: boolean }[] = [
-    { k: 'Precision', v: '83.0%', sub: 'Normally 91.1%', tone: 'bad', spark: true },
+  const kpis: { k: string; v: string; sub: string; tone?: 'bad' }[] = [
+    { k: 'Precision', v: '83.0%', sub: 'Down from 91.1%', tone: 'bad' },
     { k: 'Good transactions flagged', v: '~1,900 a day', sub: 'Fraud Ops reviews up 89%' },
     { k: 'Fraud caught', v: `${BASE_RECALL}%`, sub: 'Unchanged' },
     { k: 'Started', v: s.revealed ? fmt(hourToDate(14.17), tz) : 'Finding…', sub: '55 hours ago, still ongoing' },
   ]
   return (
-    <div className="rounded-lg border bg-card shadow-xs">
-      <div className="px-5 pt-4">
-        <div className="flex items-center gap-2 text-[12px] font-medium text-bad"><span className="size-1.5 rounded-full bg-bad pulse-dot" />High impact</div>
-        <p className="mt-1 text-[15px] font-medium leading-snug text-foreground">The model is flagging too many good transactions as fraud. Real fraud is still caught at the normal rate.</p>
-      </div>
-      <dl className="grid grid-cols-1 gap-x-8 gap-y-4 px-5 pt-4 pb-5 @lg:grid-cols-2 @4xl:grid-cols-4">
+    <div className="rounded-lg border bg-card p-5 shadow-xs">
+      <div className="flex items-center gap-2 text-[12px] font-medium text-bad"><span className="size-1.5 rounded-full bg-bad pulse-dot" />High impact</div>
+      <p className="mt-1.5 max-w-[68ch] text-[15px] font-medium leading-snug text-foreground">The model is flagging too many good transactions as fraud. Real fraud is still caught at the normal rate.</p>
+      <dl className="mt-5 grid grid-cols-1 gap-3 @lg:grid-cols-2 @4xl:grid-cols-4">
         {kpis.map(i => (
-          <div key={i.k} className="flex min-w-0 items-end justify-between gap-3">
-            <div className="min-w-0">
-              <dt className="text-[12px] text-muted-foreground">{i.k}</dt>
-              <dd className={cx('mt-0.5 text-[22px] font-semibold leading-tight tracking-tight tabular-nums', i.tone === 'bad' ? 'text-bad' : 'text-foreground')}>{i.v}</dd>
-              <dd className="mt-0.5 text-[12px] text-muted-foreground">{i.sub}</dd>
-            </div>
-            {i.spark && <PrecisionSparkline />}
+          <div key={i.k} className={cx('min-w-0 rounded-md bg-muted/60 px-4 py-3.5')}>
+            <dt className="text-[12px] text-muted-foreground">{i.k}</dt>
+            <dd className={cx('mt-1 text-[22px] font-semibold leading-tight tracking-tight tabular-nums', i.tone === 'bad' ? 'text-bad' : 'text-foreground')}>{i.v}</dd>
+            <dd className="mt-1 text-[12px] text-muted-foreground">{i.sub}</dd>
           </div>
         ))}
       </dl>
@@ -352,104 +375,6 @@ function RaviDraft({ s }: { s: Scenario }) {
   )
 }
 
-function AuditDrawer({ open, onClose, s, tz }: { open: boolean; onClose: () => void; s: Scenario; tz: TZ }) {
-  return (
-    <Sheet open={open} onOpenChange={o => !o && onClose()}>
-      <SheetContent side="right" className="w-full gap-0 sm:max-w-[640px]">
-        <SheetHeader className="border-b">
-          <SheetTitle>Audit log · INC-2041</SheetTitle>
-          <SheetDescription>Every read, decision and change, in order. Entries can’t be edited.</SheetDescription>
-        </SheetHeader>
-        <div className="overflow-y-auto p-4"><AuditTable s={s} tz={tz} compact /></div>
-      </SheetContent>
-    </Sheet>
-  )
-}
 
-function IncidentPreview({ id, onClose }: { id: string | null; onClose: () => void }) {
-  const i = OTHER_INCIDENTS.find(x => x.id === id)
-  return (
-    <Dialog open={!!i} onOpenChange={o => !o && onClose()}>
-      <DialogContent className="sm:max-w-[460px]">
-        {i && (
-          <>
-            <DialogHeader>
-              <span className="text-[11.5px] text-muted-foreground">{i.model} · {i.when}</span>
-              <DialogTitle>{i.title}</DialogTitle>
-              <div className="flex gap-1.5"><Pill>{i.type}</Pill><Pill tone="ok">{i.state}</Pill></div>
-            </DialogHeader>
-            <p className="text-[13px] leading-relaxed text-ink2">{i.behaviour}</p>
-            <p className="text-[11.5px] text-muted-foreground">Summary only in this prototype. It shows the same investigation pattern on other kinds of failure.</p>
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
-  )
-}
 
-function AccessMenu() {
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button size="sm" variant="secondary" className="h-8 text-xs" aria-label="Read-only access"><ShieldCheck className="text-ok" /><span className="hidden @2xl:inline">Read-only access</span></Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-[min(420px,calc(100vw-24px))] p-4">
-        <div className="text-[13.5px] font-semibold">What the assistant can access</div>
-        <p className="mt-0.5 text-[12px] text-muted-foreground">It reads to investigate. It can’t change anything on its own.</p>
-        <table className="mt-3 w-full text-[12.5px]">
-          <thead><tr className="text-left text-[11px] text-muted-foreground"><th className="pb-1.5 font-medium">Source</th><th className="pb-1.5 font-medium">Can read</th><th className="pb-1.5 font-medium">Can change</th></tr></thead>
-          <tbody>
-            {SOURCE_ORDER.map(id => (
-              <tr key={id} className="border-t">
-                <td className="py-1.5 text-foreground"><span className="inline-flex items-center gap-1.5"><SourceIcon id={id} size={12} />{SOURCES[id].name}</span></td>
-                <td className="py-1.5 text-ok">{id === 'infraLog' ? 'Change events only' : 'Yes'}</td>
-                <td className="py-1.5 text-muted-foreground">{id === 'pipelineLogs' || id === 'registry' ? 'Only with your approval' : 'No'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <ul className="mt-3 space-y-1.5 text-[12px] leading-relaxed text-ink2">
-          <li>• Works with summaries and statistics. Individual transactions stay in their source systems.</li>
-          <li>• Customer details are masked before analysis (for example, card ••••4821).</li>
-          <li>• Production changes are made by a separate service, only after the model owner approves.</li>
-          <li>• Every read, decision and change is kept in the audit log for 7 years.</li>
-        </ul>
-      </PopoverContent>
-    </Popover>
-  )
-}
 
-function PrototypeControls({ s }: { s: Scenario }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button className="absolute bottom-4 left-4 z-30 flex items-center gap-2 rounded-md border bg-card px-3 py-1.5 text-[12px] text-ink2 shadow-float hover:text-foreground">
-          <FlaskConical size={13} className="text-warn" />Prototype · {VARIANTS.find(v => v.id === s.variant)?.label}
-        </button>
-      </PopoverTrigger>
-      <PopoverContent side="top" align="start" className="w-[320px] p-3">
-        <div className="mb-2 flex items-center justify-between">
-          <span className="text-[12px] font-semibold">Scenario</span>
-          <Pill tone="warn">Simulated data</Pill>
-        </div>
-        <div className="space-y-1" role="radiogroup" aria-label="Scenario">
-          {VARIANTS.map(v => (
-            <button key={v.id} role="radio" aria-checked={s.variant === v.id} onClick={() => { s.setVariant(v.id); setOpen(false) }}
-              className={cx('w-full rounded-md border px-2.5 py-2 text-left transition', s.variant === v.id ? 'border-primary/40 bg-primary/5' : 'border-transparent hover:bg-accent')}>
-              <div className="text-[12.5px] font-medium">{v.label}</div>
-              <div className="text-[11.5px] text-muted-foreground">{v.hint}</div>
-            </button>
-          ))}
-        </div>
-        <div className="mt-3 flex items-center justify-between border-t pt-3">
-          <ToggleGroup type="single" value={String(s.speed)} onValueChange={v => v && s.setSpeed(Number(v))} variant="outline" size="sm" aria-label="Speed">
-            <ToggleGroupItem value="1" className="h-7 px-2 text-[11.5px]">1×</ToggleGroupItem>
-            <ToggleGroupItem value="2" className="h-7 px-2 text-[11.5px]">2×</ToggleGroupItem>
-          </ToggleGroup>
-          <Button size="sm" variant="secondary" onClick={() => { s.restart(); setOpen(false) }}><RotateCcw />Restart</Button>
-        </div>
-      </PopoverContent>
-    </Popover>
-  )
-}

@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Eye, X } from 'lucide-react'
+import { Eye, MessageSquare, X } from 'lucide-react'
 import type { Scenario } from '../engine'
 import { AgentMark, Button, cx } from '../ui'
 
@@ -25,29 +25,33 @@ export function AgentLauncher({ s }: { s: Scenario }) {
     <div className="pointer-events-none fixed right-4 bottom-4 z-40 sm:right-6 sm:bottom-6 flex flex-col items-end gap-3">
       <AnimatePresence mode="popLayout">
         {n && (
-          <motion.div key={n.id} layout initial={{ opacity: 0, y: 10, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 6, scale: 0.98 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+          <motion.div key={n.id} layout
+            // grows out of the floating button (bottom-right) and folds back into it
+            style={{ transformOrigin: 'bottom right' }}
+            initial={{ opacity: 0, scale: 0.2, y: 40, x: 10, filter: 'blur(6px)', borderRadius: 40 }}
+            animate={{ opacity: 1, scale: 1, y: 0, x: 0, filter: 'blur(0px)', borderRadius: 14 }}
+            exit={{ opacity: 0, scale: 0.2, y: 40, x: 10, filter: 'blur(6px)', borderRadius: 40 }}
+            transition={{ type: 'spring', stiffness: 260, damping: 26 }}
             role="status" aria-live="polite"
-            className="agent-border pointer-events-auto w-[min(360px,calc(100vw-32px))] rounded-lg bg-popover shadow-float">
-            <div className="flex items-start gap-3 px-4 pt-3.5 pb-3">
-              <AgentMark size={22} className="mt-0.5" />
-              <div className="min-w-0 flex-1">
-                <div className="flex items-start justify-between gap-2">
-                  <p className={cx('text-[13.5px] leading-snug font-semibold', n.tone === 'bad' && 'text-bad')}>{n.title}</p>
-                  <button onClick={s.dismissNudge} aria-label="Dismiss" className="-mt-0.5 -mr-1 rounded-sm p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"><X size={14} /></button>
-                </div>
-                {n.body && <p className="mt-1 line-clamp-3 text-[12.5px] leading-relaxed text-ink2">{n.body}</p>}
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  {n.actions.map((a, i) => (
-                    <Button key={a.id} size="sm" variant={i === 0 ? 'primary' : 'secondary'} className="h-7 text-[12px]" onClick={() => s.act(a.id)}>{a.label}</Button>
-                  ))}
-                  {n.spot && !n.actions.some(a => a.id === 'tour') && (
-                    <Button size="sm" variant="ghost" className="h-7 text-[12px]" onClick={() => s.act('show', n.spot)}><Eye />Show me</Button>
-                  )}
-                  <button onClick={() => s.setPanelOpen(true)} className="ml-auto text-[12px] font-medium text-primary hover:underline">Open assistant</button>
-                </div>
+            className="agent-border pointer-events-auto w-[min(340px,calc(100vw-32px))] bg-popover/85 p-4 backdrop-blur-xl backdrop-saturate-150">
+            <div className="flex items-start justify-between gap-3">
+              <p className={cx('pt-0.5 text-sm leading-snug font-semibold', n.tone === 'bad' && 'text-bad')}>{n.title}</p>
+              <div className="-mt-1 -mr-1.5 flex shrink-0 items-center">
+                <Button size="sm" variant="ghost" className="size-7 p-0 text-muted-foreground" onClick={() => s.setPanelOpen(true)} aria-label="Open the conversation" title="Open the conversation"><MessageSquare className="size-3.5" /></Button>
+                <Button size="sm" variant="ghost" className="size-7 p-0 text-muted-foreground" onClick={s.dismissNudge} aria-label="Dismiss" title="Dismiss"><X className="size-3.5" /></Button>
               </div>
             </div>
+            {n.body && <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">{n.body}</p>}
+            {(n.actions.length > 0 || n.spot) && (
+              <div className="mt-3.5 flex flex-wrap gap-2">
+                {n.actions.map((a, i) => (
+                  <Button key={a.id + (a.payload ?? '')} size="sm" variant={i === 0 ? 'primary' : 'secondary'} className="h-8 text-[12.5px]" onClick={() => s.act(a.id, a.payload)}>{a.label}</Button>
+                ))}
+                {n.spot && !n.actions.some(a => a.id === 'tour') && (
+                  <Button size="sm" variant="ghost" className="h-8 text-[12.5px]" onClick={() => s.act('show', n.spot)}><Eye />Show me</Button>
+                )}
+              </div>
+            )}
           </motion.div>
         )}
       </AnimatePresence>

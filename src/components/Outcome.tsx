@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Activity, AlertOctagon, CheckCircle2, Circle, Copy, Download, FileText, ListChecks, Loader2, RotateCcw, ScrollText, Timer } from 'lucide-react'
-import { fmt, SOURCE_ORDER, type TZ } from '../data'
+import { Activity, AlertOctagon, CalendarClock, CheckCircle2, Circle, Copy, Database, Download, FileText, ListChecks, Loader2, RotateCcw, ScrollText, Timer } from 'lucide-react'
+import { fmt, SCHEDULED_CHECK, SOURCE_ORDER, type TZ } from '../data'
 import { clockDate, type Scenario } from '../engine'
 import { RecoveryArea } from './charts'
+import { QueryBlock, download } from './Query'
 import { Button, Card, CardHeader, Pill, cx } from '../ui'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -25,12 +26,12 @@ export function Execution({ s }: { s: Scenario }) {
         </ol>
       </Card>
       <Card>
-        <CardHeader icon={<Activity size={15} />} title="Is it working?" subtitle="Precision after the change, against the expected result"
+        <CardHeader icon={<Activity size={15} />} title="Is it working?" subtitle="Measured precision after the change, against the estimate"
           right={s.stage === 'reopened' ? <Pill tone="bad"><AlertOctagon />Not recovering</Pill> : s.stage === 'monitoring' ? <Pill tone="agent"><Loader2 className="animate-spin" />Watching</Pill> : s.recovery.length ? <Pill tone="ok">Recovered</Pill> : <Pill>Waiting</Pill>} />
         <RecoveryArea points={s.recovery} target={target} bad={s.stage === 'reopened'} />
         {s.stage === 'reopened' && (
           <div className="mx-5 mb-5 flex flex-wrap items-center justify-between gap-3 rounded-md bg-bad-soft px-4 py-3">
-            <p className="text-[13px] leading-relaxed text-foreground">Precision stayed at <b className="text-bad">84.2%</b>. The assistant expected 90.1%, so its diagnosis was incomplete.</p>
+            <p className="text-[13px] leading-relaxed text-foreground">Precision stayed at <b className="text-bad">84.2%</b>. The assistant estimated 90.1%, so its diagnosis was incomplete.</p>
             <Button variant="secondary" size="sm" onClick={() => s.act('reinvestigate')}><RotateCcw />Re-open</Button>
           </div>
         )}
@@ -77,6 +78,7 @@ export function Resolution({ s, tz }: { s: Scenario; tz: TZ }) {
       <div className="grid grid-cols-1 gap-4 @4xl:grid-cols-2">
         <Card>
           <CardHeader icon={<ListChecks size={15} />} title="Suggested follow-ups" subtitle="Drafted by the assistant. Nothing is created until you accept it." />
+          <ScheduledCheck s={s} />
           <ul className="divide-y px-5 pb-3">
             <FollowUp who="Data Engineering" what="Fix the merchant code mapping for the new list (14,203 codes)" tag="Ticket draft" />
             <FollowUp who="You" what="Retrain the fraud model on the new merchant categories" tag="Scheduled" />
@@ -100,7 +102,6 @@ export function Resolution({ s, tz }: { s: Scenario; tz: TZ }) {
           </ul>
         </Card>
       </div>
-      <AuditTable s={s} tz={tz} />
       <Report open={report} onClose={() => setReport(false)} s={s} tz={tz} />
     </div>
   )
@@ -115,6 +116,29 @@ function Big({ k, v, sub }: { k: string; v: string; sub: string }) {
     </div>
   )
 }
+// The assistant offers to keep watching for this exact failure. Nothing is created until Maya approves.
+function ScheduledCheck({ s }: { s: Scenario }) {
+  const [sql, setSql] = useState(false)
+  const done = s.flags.scheduled
+  return (
+    <div className="mx-5 mb-1 rounded-lg bg-muted/70 p-3.5">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0 flex-1 basis-56">
+          <div className="flex items-center gap-2 text-[13px] font-medium text-foreground"><CalendarClock size={14} className="text-agent" />Make this a scheduled check</div>
+          <p className="mt-1 text-[12.5px] leading-relaxed text-ink2">Alert you if more than 5% of merchant categories are missing. Checked every hour, inside Teradata.</p>
+        </div>
+        {done
+          ? <Pill tone="ok"><CheckCircle2 />Running hourly</Pill>
+          : <div className="flex items-center gap-1.5">
+              <Button size="sm" variant="ghost" onClick={() => setSql(v => !v)} aria-expanded={sql}>{sql ? 'Hide SQL' : 'Review SQL'}</Button>
+              <Button size="sm" variant="primary" onClick={() => s.act('schedule-check')}>Approve</Button>
+            </div>}
+      </div>
+      {sql && !done && <div className="mt-3"><QueryBlock q={SCHEDULED_CHECK} file="merchant_category_missing.sql" className="bg-card" /></div>}
+    </div>
+  )
+}
+
 function FollowUp({ who, what, tag }: { who: string; what: string; tag: string }) {
   return (
     <li className="flex items-center justify-between gap-3 py-2.5">
@@ -163,6 +187,19 @@ export function AuditTable({ s, tz, compact }: { s: Scenario; tz: TZ; compact?: 
   )
 }
 
+// Every query behind the findings, in the order the evidence lists them, ready to re-run.
+function allQueries(s: Scenario) {
+  const seen = new Set<string>()
+  const parts = ['-- INC-2041 · fraud-score-v4.2 · queries the assistant ran (all read-only, inside Teradata)', '']
+  ;[...s.causes].sort((a, b) => b.confidence - a.confidence).forEach(c => c.evidence.forEach(e => {
+    if (!e.q || seen.has(e.q.sql)) return
+    seen.add(e.q.sql)
+    parts.push(`-- ${c.title} · ${e.finding}`, e.q.sql, '')
+  }))
+  if (s.flags.scheduled) parts.push('-- Scheduled check you approved', SCHEDULED_CHECK.sql, '')
+  return parts.join('\n')
+}
+
 function Report({ open, onClose, s, tz }: { open: boolean; onClose: () => void; s: Scenario; tz: TZ }) {
   const [copied, setCopied] = useState(false)
   const cause = [...s.causes].sort((a, b) => b.confidence - a.confidence)[0]
@@ -175,7 +212,8 @@ function Report({ open, onClose, s, tz }: { open: boolean; onClose: () => void; 
     `Cause: ${cause.title} (${cause.confidence}% confidence).`,
     ``,
     `EVIDENCE`,
-    ...cause.evidence.map(e => `- [${e.source}] ${e.finding}`),
+    ...cause.evidence.map(e => `- [${e.source}${e.q ? ` · ${e.q.fn}` : ''}] ${e.finding}`),
+    `All checks ran inside Teradata. No data was extracted. Queries: INC-2041-queries.sql`,
     ``,
     `DECISIONS`,
     ...s.approved.map(a => `- Approved: ${a.option.title}${a.overrode ? ' (owner’s call, not the recommendation)' : ''}${a.rationale ? ` · "${a.rationale}"` : ''}`),
@@ -186,14 +224,16 @@ function Report({ open, onClose, s, tz }: { open: boolean; onClose: () => void; 
     ``,
     `AUDIT ENTRIES: ${s.audit.length} · drafted by the investigation assistant · reviewed by the owner`,
   ].join('\n')
+  const queries = allQueries(s)
   return (
     <Dialog open={open} onOpenChange={o => !o && onClose()}>
       <DialogContent className="sm:max-w-[680px]">
         <DialogHeader><DialogTitle className="flex items-center gap-2"><FileText size={16} />Incident report · draft</DialogTitle></DialogHeader>
         <pre className="max-h-[60vh] overflow-y-auto rounded-md border bg-muted px-4 py-3 font-mono text-[12px] leading-relaxed whitespace-pre-wrap text-foreground">{text}</pre>
         <DialogFooter>
+          <Button variant="ghost" className="sm:mr-auto" onClick={() => download('INC-2041-queries.sql', queries)}><Database />Download SQL</Button>
           <Button variant="secondary" onClick={() => { navigator.clipboard?.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500) }}><Copy />{copied ? 'Copied' : 'Copy'}</Button>
-          <Button variant="primary" onClick={() => { const b = new Blob([text], { type: 'text/plain' }); const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = 'INC-2041-report.txt'; a.click() }}><Download />Download</Button>
+          <Button variant="primary" onClick={() => { const b = new Blob([text], { type: 'text/plain' }); const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = 'INC-2041-report.txt'; a.click() }}><Download />Download report</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

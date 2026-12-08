@@ -14,7 +14,7 @@ Needs Node 20 or newer.
 npm install
 npm run dev
 ```
-Open http://localhost:5173. It's designed for screens 1440 px wide or more, and it also works on tablets and phones. Light theme by default. Switch to dark with **Dark theme** at the bottom of the sidebar.
+Open http://localhost:5173. It's designed for screens 1440 px wide or more, and it also works on tablets and phones. Light theme by default. Switch to dark from the account menu (Maya, bottom of the sidebar).
 
 | Command | What it does |
 |---|---|
@@ -24,6 +24,7 @@ Open http://localhost:5173. It's designed for screens 1440 px wide or more, and 
 | `npm run lint` | Lints with oxlint |
 
 ## Demo path (≈ 3 min)
+0. **Home.** Maya signs in to Home, where alerts are listed first: the fraud model alert, with what the assistant is already doing, above two low-priority items it is watching. Recent incidents sit underneath. She opens the alert.
 1. **Situation first.** The page opens on a plain-language summary: what's wrong, for how long, whether it's getting worse, and what's still safe ("Real fraud is still being caught at the normal rate"). The assistant is closed: a small launcher in the bottom-right corner shows it's working.
 2. **Nudge.** When the assistant finds something, the launcher shows an unread badge and a short card. Example: "I found the likely cause", with *Walk me through it* and *See fix options*. There's no pop-up on page load.
 3. **Walkthrough (opt-in, Maya sets the pace).** *Walk me through it* dims the page and lights up one piece of evidence at a time, with the assistant's note directly underneath. It moves on only when she clicks **Next** (or presses →; ← goes back, Esc ends). The steps are: the timeline zoomed to the start of the drop, the one input that changed, the ranked causes and the suggested next step.
@@ -49,9 +50,19 @@ The gradient (pink → purple → blue) appears only on the assistant: the launc
 | Low confidence | Pipeline logs time out. The assistant says "I can't confirm the cause yet" (46%), doesn't suggest a fix, and offers *Check again* (→ 72%). |
 | Conflicting evidence | Two causes are about equally likely. The assistant asks the one question that decides it, then checks which merchants are affected. |
 | Partial access | No access to the server change log. The summary says one source couldn't be checked, and "Where the assistant looked" marks it as left out. |
-| Wrong diagnosis | The fix doesn't bring precision back (84.2% vs 90.1% expected). The assistant says so, re-opens the investigation, and finds a hidden threshold setting from the server upgrade. |
+| Wrong diagnosis | The fix doesn't bring precision back (84.2% vs 90.1% estimated). The assistant says so, re-opens the investigation, and finds a hidden threshold setting from the server upgrade. |
+
+## Let the assistant reason, let the platform run it
+Following how Teradata builds its data-science agents, every check runs **inside Teradata** (in-database functions such as `TD_CategoricalSummary`, or plain SQL). The assistant only sees results, and every query stays visible:
+- **Evidence** shows the function used, with *See the query* (the exact SQL, Copy, download as `.sql`, re-run it in VS Code or any SQL client).
+- **Where the assistant looked** expands each source into the queries it ran and how long they took, and ends with "All checks ran inside Teradata. No data was extracted."
+- **Honest about mistakes.** The first feature-store query uses a wrong argument; the assistant says so, looks up the syntax and runs it again (in the assistant panel and the audit log).
+- **Measured vs estimated.** Estimates carry `≈` (fix options, approval sheet), with a one-line key. Recovery is labelled as measured precision against the estimate.
+- **Make it a standing check.** On the outcome, the assistant offers to turn the key check into an hourly scheduled one (Review SQL, Approve). Nothing is created until Maya approves, and the approval is logged.
+- **Report** adds *Download SQL*: every query behind the findings, in order.
 
 ## Layout and charts
+- **App shell.** The sidebar only navigates (Home, Incidents, Models, Monitoring); theme and settings live in the account menu. The top bar holds only breadcrumbs (workspace › Incidents › INC-2041); incident actions (time zone, read-only access, audit log) sit in the incident's own header, next to its tabs.
 - **One home per fact.** Each number appears once: the headline numbers live in the situation card at the top, the evidence and the confidence maths live in the cause list, and the source list says only what was read. No decorative outlines; status badges are soft fills.
 - **Responsive.** Grids respond to the content area's own width (CSS container queries), not the window's.
   - **≥1200 px:** the assistant docks beside the work.
@@ -100,12 +111,14 @@ React 19 · TypeScript · Vite · Tailwind CSS v4 · shadcn/ui · Framer Motion 
 ## Project structure
 ```
 src/
-  App.tsx                 app shell, page header, progress, situation card, views
+  App.tsx                 app shell, pages, breadcrumbs, incident header, progress, situation card
   data.ts                 the scenario: metrics, events, causes, fix options
   engine.ts               the scripted assistant: stages, sources, walkthrough, audit log
   index.css               theme tokens (light and dark), chart colours, motion
   ui.tsx                  small shared pieces (Card, Pill, Button wrappers)
   components/
+    Home.tsx              home (alerts first) and the incidents list
+    Query.tsx             function chip and "See the query" panel (copy, .sql download)
     AgentLauncher.tsx     closed assistant: launcher, status chip, nudges
     AgentPanel.tsx        open assistant: messages, sources, composer
     Spotlight.tsx         walkthrough and "Show me" highlights

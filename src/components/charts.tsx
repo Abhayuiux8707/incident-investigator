@@ -2,7 +2,7 @@
 import { useId } from 'react'
 import { AlertTriangle } from 'lucide-react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, LabelList, ReferenceArea, ReferenceDot, ReferenceLine, XAxis, YAxis } from 'recharts'
-import { BASE_RECALL, FEATURE_DRIFT, PRECISION, type RemediationOption } from '../data'
+import { BASE_RECALL, FEATURE_DRIFT, type RemediationOption } from '../data'
 import { cx } from '../ui'
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart'
 
@@ -17,27 +17,7 @@ function Fill({ id, color, from = 0.28, to = 0.02 }: { id: string; color: string
   )
 }
 
-// ------------------------------------------------------------------ precision sparkline (stat tile)
-// The normal past in grey, the drop in red with a soft wash.
-const SPARK = PRECISION.map((v, h) => ({ h, past: h <= 14 ? v : null, drop: h >= 14 ? v : null }))
-const sparkConfig = { past: { label: 'Before', color: 'var(--chart-muted)' }, drop: { label: 'Precision', color: 'var(--bad)' } } satisfies ChartConfig
 
-export function PrecisionSparkline() {
-  const id = useId().replace(/:/g, '')
-  const last = PRECISION.length - 1
-  return (
-    <ChartContainer config={sparkConfig} className="aspect-auto h-10 w-28 shrink-0" aria-hidden>
-      <AreaChart data={SPARK} margin={{ top: 5, right: 5, bottom: 5, left: 0 }}>
-        <defs><Fill id={`sp-${id}`} color="var(--color-drop)" from={0.25} to={0} /></defs>
-        <XAxis dataKey="h" type="number" domain={[0, last]} hide />
-        <YAxis domain={[82, 93]} hide />
-        <Area dataKey="past" type="monotone" stroke="var(--color-past)" strokeWidth={2} fill="none" dot={false} isAnimationActive={false} />
-        <Area dataKey="drop" type="monotone" stroke="var(--color-drop)" strokeWidth={2} fill={`url(#sp-${id})`} dot={false} animationDuration={900} />
-        <ReferenceDot x={last} y={PRECISION[last]} r={3.5} fill="var(--color-drop)" stroke="var(--card)" strokeWidth={2} />
-      </AreaChart>
-    </ChartContainer>
-  )
-}
 
 // ------------------------------------------------------------------ drift per model input (bar chart)
 const driftConfig = { psi: { label: 'Drift score', color: 'var(--chart-muted)' }, hot: { label: 'Big change', color: 'var(--chart-2)' } } satisfies ChartConfig
@@ -92,7 +72,7 @@ function Meter({ v, domain, base, color, dim, warn }: { v: number; domain: [numb
   return (
     <span className="block min-w-0">
       <span className={cx('flex items-center gap-1 text-[13px] font-semibold tabular-nums', warn ? 'text-bad' : dim ? 'text-muted-foreground' : 'text-foreground')}>
-        {warn && <AlertTriangle size={12} aria-hidden />}{v.toFixed(1)}%
+        {warn && <AlertTriangle size={12} aria-hidden />}<span aria-hidden className="font-normal text-muted-foreground">≈</span>{v.toFixed(1)}%
       </span>
       <span className="relative mt-1.5 block h-1.5 rounded-full bg-muted">
         <span className="meter-fill absolute inset-y-0 left-0 rounded-full" style={{ width: pct(v), background: color, opacity: dim ? 0.35 : 1 }} />
@@ -120,7 +100,7 @@ export function OptionsCompare({ options, chosen, recommended, disabled, onChoos
           return (
             <li key={o.id}>
               <button role="radio" aria-checked={sel} disabled={disabled} onClick={() => onChoose(o.id)}
-                aria-label={`${o.title}. Precision ${o.precision}%, fraud caught ${o.recall}%, ${o.risk.toLowerCase()} risk${o.id === recommended ? ', recommended' : ''}`}
+                aria-label={`${o.title}. Estimated precision ${o.precision}%, estimated fraud caught ${o.recall}%, ${o.risk.toLowerCase()} risk${o.id === recommended ? ', recommended' : ''}`}
                 className={cx('block w-full items-center rounded-lg px-3 py-3 text-left transition focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50', col,
                   sel ? 'bg-primary/[0.07]' : 'hover:bg-muted/70', disabled && !sel && 'opacity-60')}>
                 <span className="flex min-w-0 items-start gap-2.5">
@@ -134,8 +114,8 @@ export function OptionsCompare({ options, chosen, recommended, disabled, onChoos
                       {o.id === recommended && <><span aria-hidden>·</span><span className="font-medium text-agent">Recommended</span></>}
                     </span>
                     <span className="mt-1 flex flex-wrap gap-x-3 text-[12px] tabular-nums text-ink2 @2xl:hidden">
-                      <span>Precision <b className="font-medium text-foreground">{o.precision.toFixed(1)}%</b></span>
-                      <span className={cx(low && 'text-bad')}>Fraud caught <b className={cx('font-medium', low ? 'text-bad' : 'text-foreground')}>{o.recall.toFixed(1)}%</b></span>
+                      <span>Precision <b className="font-medium text-foreground">≈{o.precision.toFixed(1)}%</b></span>
+                      <span className={cx(low && 'text-bad')}>Fraud caught <b className={cx('font-medium', low ? 'text-bad' : 'text-foreground')}>≈{o.recall.toFixed(1)}%</b></span>
                     </span>
                   </span>
                 </span>
@@ -146,9 +126,10 @@ export function OptionsCompare({ options, chosen, recommended, disabled, onChoos
           )
         })}
       </ul>
-      <p className="mt-3 hidden items-center gap-2 px-3 text-[12px] text-muted-foreground @2xl:flex">
-        <span aria-hidden className="inline-block h-3 w-0.5 rounded-full bg-foreground/70" />Level before the problem started: precision 91.1%, fraud caught {BASE_RECALL}%
-      </p>
+      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 px-3 text-[12px] text-muted-foreground">
+        <span className="flex items-center gap-1.5"><span aria-hidden className="font-medium text-foreground">≈</span>Estimate. Real results may differ by about half a point.</span>
+        <span className="hidden items-center gap-2 @2xl:flex"><span aria-hidden className="inline-block h-3 w-0.5 rounded-full bg-foreground/70" />Level before the problem: precision 91.1%, fraud caught {BASE_RECALL}%</span>
+      </div>
     </div>
   )
 }
@@ -175,7 +156,7 @@ export function RecoveryArea({ points, target, bad }: { points: number[]; target
             )} />
           <YAxis width={44} domain={[80, 94]} ticks={[82, 86, 90, 94]} allowDataOverflow {...tickProps} tickFormatter={v => `${v}%`} />
           <ReferenceArea y1={target - 0.5} y2={target + 0.5} fill="var(--primary)" fillOpacity={0.08} strokeOpacity={0}
-            label={{ value: `Expected ${target.toFixed(1)}% ± 0.5`, position: 'insideTopLeft', offset: 8, dy: -18, className: 'fill-muted-foreground text-[11px]' }} />
+            label={{ value: `Estimate ${target.toFixed(1)}% ± 0.5`, position: 'insideTopLeft', offset: 8, dy: -18, className: 'fill-muted-foreground text-[11px]' }} />
           <ReferenceLine y={target} stroke="var(--primary)" strokeOpacity={0.7} strokeDasharray="4 4" />
           <ReferenceLine y={85} stroke="var(--bad)" strokeOpacity={0.45} strokeDasharray="3 4"
             label={{ value: 'Alert below 85%', position: 'insideBottomRight', offset: 6, className: 'fill-muted-foreground text-[11px]' }} />

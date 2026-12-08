@@ -18,7 +18,7 @@ export function DecisionRoom({ s }: { s: Scenario }) {
     <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
       <Card>
         <CardHeader icon={<GitCompare size={15} />} title="Fix options"
-          subtitle="Estimated by replaying the last 56 hours of real traffic. Real results may differ by about half a point." />
+          subtitle="Each option was tested by replaying the last 56 hours of real traffic." />
         <OptionsCompare options={s.options} chosen={chosen.id} recommended={s.recommended} disabled={locked} onChoose={id => s.setChosen(id as typeof s.chosen)} />
       </Card>
 
@@ -88,8 +88,8 @@ export function ApprovalSheet({ s }: { s: Scenario }) {
 
         <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
           <div className="grid grid-cols-3 gap-2">
-            <Stat k="Expected precision" v={`${o.precision.toFixed(1)}%`} sub="now 83.0%" good />
-            <Stat k="Fraud caught" v={`${o.recall.toFixed(1)}%`} sub={`normally ${BASE_RECALL}%`} />
+            <Stat k="Precision" v={`≈${o.precision.toFixed(1)}%`} sub="estimate · now 83.0%" good />
+            <Stat k="Fraud caught" v={`≈${o.recall.toFixed(1)}%`} sub={`estimate · normally ${BASE_RECALL}%`} />
             <Stat k="Takes" v={o.time} sub={`${o.risk.toLowerCase()} risk`} />
           </div>
 
