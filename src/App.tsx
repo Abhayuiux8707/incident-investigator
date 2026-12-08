@@ -83,17 +83,12 @@ export default function App() {
             </div>
             </>}
           </div>
-          <aside aria-label="Help" className="hidden w-12 shrink-0 flex-col items-center border-l bg-background pt-3 @3xl:flex">
-            <Tooltip><TooltipTrigger asChild>
-              <Button variant="ghost" size="sm" className="size-8 p-0 text-muted-foreground" aria-label="Help"><CircleHelp className="size-[18px]" /></Button>
-            </TooltipTrigger><TooltipContent side="left">Help and documentation</TooltipContent></Tooltip>
-          </aside>
           </div>
         </SidebarInset>
 
         {canDock ? (
           <motion.div initial={false} animate={{ width: s.panelOpen ? PANEL_W : 0 }} transition={{ type: 'spring', stiffness: 320, damping: 36 }}
-            className="h-svh shrink-0 overflow-hidden" aria-hidden={!s.panelOpen}>
+            className="relative z-10 h-svh shrink-0 overflow-hidden shadow-[-12px_0_28px_-14px_rgb(0_0_0/0.18)]" aria-hidden={!s.panelOpen}>
             <div className="h-full" style={{ width: PANEL_W }}>
               <AgentPanel s={s} tz={tz} />
             </div>
@@ -108,6 +103,11 @@ export default function App() {
             )}
           </AnimatePresence>
         )}
+        <aside aria-label="Help" className="hidden h-svh w-12 shrink-0 flex-col items-center border-l bg-background pt-3 md:flex">
+          <Tooltip><TooltipTrigger asChild>
+            <Button variant="ghost" size="sm" className="size-8 p-0 text-muted-foreground" aria-label="Help"><CircleHelp className="size-[18px]" /></Button>
+          </TooltipTrigger><TooltipContent side="left">Help and documentation</TooltipContent></Tooltip>
+        </aside>
       </SidebarProvider>
 
       <AgentLauncher s={s} />
