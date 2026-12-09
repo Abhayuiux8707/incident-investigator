@@ -4,7 +4,7 @@ import type { MsgCard, Scenario } from '../engine'
 import { Expand, SOURCE_LABEL, SourceIcon, cx } from '../ui'
 import { FnChip, QueryBlock } from './Query'
 
-// Data the assistant shows inside the conversation, so Maya never has to leave the chat to see it.
+// Data Terra shows inside the conversation, so Maya never has to leave the chat to see it.
 export function ChatCard({ card, s }: { card: MsgCard; s: Scenario }) {
   const shell = 'overflow-hidden rounded-lg bg-card ring-1 ring-border'
   if (card.kind === 'trend') return <div className={shell}><Trend /></div>

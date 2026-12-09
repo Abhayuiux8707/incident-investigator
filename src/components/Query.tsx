@@ -34,7 +34,7 @@ export function CopyButton({ text, label = 'Copy' }: { text: string; label?: str
   )
 }
 
-// The exact query behind a finding. Maya can copy it and re-run it in VS Code or any SQL client.
+// The exact query behind a finding. Maya can copy it and re-run it in the editor or any SQL client.
 export function QueryBlock({ q, file, className }: { q: Query; file: string; className?: string }) {
   return (
     <div className={cx('overflow-hidden rounded-md bg-muted', className)}>
@@ -42,7 +42,7 @@ export function QueryBlock({ q, file, className }: { q: Query; file: string; cla
         <span className="min-w-0 flex-1 py-0.5 text-[12.5px] leading-snug text-muted-foreground">
           {q.stats
             ? <>Scanned {q.stats.scanned} rows · returned {q.stats.returned} · {q.stats.secs} s · <span className="text-ok">no data left Teradata</span></>
-            : 'Runs inside Teradata · re-run it in VS Code or any SQL client'}
+            : 'Runs inside Teradata · re-run it in the editor or any SQL client'}
         </span>
         <CopyButton text={q.sql} />
         <button type="button" onClick={() => download(file, q.sql + '\n')}

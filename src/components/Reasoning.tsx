@@ -1,32 +1,57 @@
-import { type ReactNode } from 'react'
-import { motion } from 'framer-motion'
-import { BarChart3, Clock3, Loader2 } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { BarChart3, ChevronDown, Clock3, Loader2 } from 'lucide-react'
 import { OPTIONS } from '../data'
 import type { Scenario } from '../engine'
 import { DriftBars } from './charts'
-import { Button, Card, CardHeader, Pill, cx } from '../ui'
+import { Button, Card, CardHeader, EXPAND, Pill, cx } from '../ui'
 
-// ------------------------------------------------------------------ section header (Recognize / Reason / Recommend)
-export function Section({ n, title, sub, state, children }: { n: string; title: string; sub: string; state: 'waiting' | 'working' | 'done' | 'blocked'; children: ReactNode }) {
+// ------------------------------------------------------------------ collapsible section (Recognize / Reason / Where Terra looked)
+// Collapsed, it shows only the few facts that matter; open it for the full evidence.
+// It opens by itself when Terra points at something inside it.
+export function Section({ n, icon, title, sub, state, summary, spots, s, children }: {
+  n?: string; icon?: ReactNode; title: string; sub: string; state: 'waiting' | 'working' | 'done' | 'blocked'
+  summary: ReactNode; spots: string[]; s: Scenario; children: ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  const spot = s.spot?.id
+  useEffect(() => { if (spot && spots.some(p => spot === p || (p.endsWith('*') && spot.startsWith(p.slice(0, -1))))) setOpen(true) }, [spot, s.spot?.n]) // eslint-disable-line react-hooks/exhaustive-deps
   const pill = {
     waiting: null,
     working: <Pill tone="agent"><Loader2 className="animate-spin" />Working</Pill>,
     done: null,
     blocked: <Pill tone="warn">Needs one more check</Pill>,
   }[state]
+  const id = `sec-${title.replace(/\W+/g, '-').toLowerCase()}`
   return (
-    <section className="space-y-3" aria-label={title}>
-      <div className="flex items-end justify-between px-0.5 pt-2">
-        <div className="flex items-start gap-3">
-          <span className={cx('mt-px grid h-6 w-6 shrink-0 place-items-center rounded-md border font-mono text-[13px] font-medium', state === 'waiting' ? 'text-faint' : 'bg-card text-foreground')}>{n}</span>
-          <div>
-            <h2 className="text-[17px] font-semibold tracking-tight">{title}</h2>
-            <p className="text-[13.5px] text-muted-foreground">{sub}</p>
-          </div>
-        </div>
-        {pill}
+    // Collapsed, the whole card is one target and highlights as one; open, only the header does.
+    <section className={cx('overflow-hidden rounded-lg border bg-card shadow-xs transition-colors', !open && 'hover:bg-muted/40')} aria-label={title}>
+      <button onClick={() => setOpen(o => !o)} aria-expanded={open} aria-controls={id}
+        className={cx('flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition-colors', open && 'hover:bg-muted/40')}>
+        <span className="flex min-w-0 items-start gap-3">
+          <span className={cx('mt-px grid size-6 shrink-0 place-items-center rounded-md border text-[13px] font-medium [&_svg]:size-3.5', state === 'waiting' ? 'text-faint' : 'text-foreground')}>{n ?? icon}</span>
+          <span className="min-w-0">
+            <span className="block text-[16px] font-semibold tracking-tight">{title}</span>
+            <span className="block text-[13.5px] text-muted-foreground">{sub}</span>
+          </span>
+        </span>
+        <span className="flex shrink-0 items-center gap-3">{pill}
+          <span className="flex items-center gap-1 text-[13.5px] font-medium text-primary">{open ? 'Hide details' : 'Show details'}<ChevronDown className={cx('size-4 transition-transform duration-300', open && 'rotate-180')} /></span>
+        </span>
+      </button>
+      <div id={id}>
+        <AnimatePresence initial={false} mode="popLayout">
+          {open ? (
+            <motion.div key="full" {...EXPAND} className="overflow-hidden">
+              <motion.div animate={{ opacity: state === 'waiting' ? 0.5 : 1 }} className="space-y-4 px-4 pb-4">{children}</motion.div>
+            </motion.div>
+          ) : (
+            <motion.div key="sum" {...EXPAND} className="overflow-hidden">
+              <div className="cursor-pointer px-5 pb-4 pl-14" onClick={() => setOpen(true)}>{summary}</div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
-      <motion.div animate={{ opacity: state === 'waiting' ? 0.5 : 1 }} className="space-y-4">{children}</motion.div>
     </section>
   )
 }
@@ -55,12 +80,12 @@ export function RecommendCard({ s }: { s: Scenario }) {
       <Card className={cx('relative', s.revealed && !blocked && 'agent-border')}>
         <div className="relative flex flex-col gap-4 px-6 py-5 @3xl:flex-row @3xl:items-center @3xl:justify-between @3xl:gap-8">
           {!s.revealed ? (
-            <p className="text-[14px] text-muted-foreground">The recommended action appears here once the assistant has ranked the causes.</p>
+            <p className="text-[14px] text-muted-foreground">The recommended action appears here once Terra has ranked the causes.</p>
           ) : blocked ? (
             <>
               <div>
                 <div className="flex items-center gap-2 text-[13.5px] font-medium text-warn"><Clock3 size={14} />Not recommending a fix yet</div>
-                <p className="mt-1 max-w-[62ch] text-[15px] text-ink2">{s.variant === 'low' ? 'The assistant isn’t sure enough to suggest a production change. One more check would settle it.' : 'Two causes are equally likely. One check on the affected merchants tells them apart.'}</p>
+                <p className="mt-1 max-w-[62ch] text-[15px] text-ink2">{s.variant === 'low' ? 'Terra isn’t sure enough to suggest a production change. One more check would settle it.' : 'Two causes are equally likely. One check on the affected merchants tells them apart.'}</p>
               </div>
               <Button variant="primary" onClick={() => s.act(s.variant === 'low' ? 'retry' : 'segment')} disabled={!!s.busy}>
                 {s.variant === 'low' ? 'Check pipeline logs again' : 'Check which merchants'}

@@ -254,7 +254,7 @@ export function useScenario() {
     if (id === 'tour') { setNudge(null); walkthrough(); return }
     if (id === 'open') { setPanelOpen(true); return }
     if (id === 'challenge-menu') {
-      // Disagreeing from the conversation stays in the conversation: the assistant asks, Maya picks.
+      // Disagreeing from the conversation stays in the conversation: Terra asks, Maya picks.
       setPanelOpen(true)
       const others = [...causesFor(variantRef.current, flagsRef.current)].sort((a, b) => b.confidence - a.confidence).slice(1)
       say({ role: 'user', text: 'I disagree.' })
@@ -515,11 +515,11 @@ function allSources(s: SourceStatus): Record<SourceId, SourceStatus> {
 
 export type Scenario = ReturnType<typeof useScenario>
 
-// One line on what the assistant is doing, for the alert list and the incident page.
+// One line on what Terra is doing, for the alert list and the incident page.
 export function stageLabel(s: Scenario) {
-  if (s.busy) return 'Assistant is investigating…'
+  if (s.busy) return 'Terra is investigating…'
   return ({
-    investigating: 'Assistant is investigating…', findings: s.flags.round === 2 ? 'Found what it missed' : 'Likely cause found', decision: 'Waiting for your decision',
+    investigating: 'Terra is investigating…', findings: s.flags.round === 2 ? 'Found what it missed' : 'Likely cause found', decision: 'Waiting for your decision',
     executing: 'Applying your approved fix', monitoring: 'Watching recovery', reopened: 'Fix didn’t work · reopened', resolved: 'Resolved',
   } as const)[s.stage]
 }

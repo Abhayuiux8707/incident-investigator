@@ -4,10 +4,10 @@ export type Variant = 'standard' | 'low' | 'conflict' | 'partial' | 'wrong'
 
 export const VARIANTS: { id: Variant; label: string; hint: string }[] = [
   { id: 'standard', label: 'High confidence', hint: 'Main path. The evidence points to one cause.' },
-  { id: 'low', label: 'Low confidence', hint: 'Pipeline logs don’t respond, so the assistant can’t confirm.' },
+  { id: 'low', label: 'Low confidence', hint: 'Pipeline logs don’t respond, so Terra can’t confirm.' },
   { id: 'conflict', label: 'Conflicting evidence', hint: 'Two causes look equally likely.' },
   { id: 'partial', label: 'Partial access', hint: 'No access to the server change log.' },
-  { id: 'wrong', label: 'Wrong diagnosis', hint: 'The first fix doesn’t work. The assistant corrects itself.' },
+  { id: 'wrong', label: 'Wrong diagnosis', hint: 'The first fix doesn’t work. Terra corrects itself.' },
 ]
 
 export type SourceId = 'monitoring' | 'featureStore' | 'pipelineLogs' | 'registry' | 'infraLog'
@@ -108,7 +108,7 @@ export type Evidence = {
 // Every check runs inside Teradata (in-database functions or SQL). Nothing is extracted.
 // stats: what the query touched. Every query returns a small summary; the rows never leave Teradata.
 export type Query = { fn: string; sql: string; stats?: { scanned: string; returned: string; secs: number } }
-// lookup: the assistant read Teradata's guidelines before writing SQL, so it uses native functions.
+// lookup: Terra read Teradata's guidelines before writing SQL, so it uses native functions.
 export type SourceStep = { fn: string; what: string; ms: number; retried?: string; rows?: string; lookup?: boolean }
 
 // Plain-language meaning of each function, for people new to Teradata.
@@ -137,7 +137,7 @@ export const SOURCE_STEPS: Record<SourceId, SourceStep[]> = {
   pipelineLogs: [{ fn: 'SQL', what: 'Pipeline jobs and warnings, Sat 00:00 – 04:00', ms: 500, rows: '2.1K rows' }],
 }
 
-const Q = {
+export const Q = {
   pipeDeploy: { fn: 'SQL', sql: `SELECT event_ts, job_name, version, level, message
 FROM ops.pipeline_job_log
 WHERE job_name = 'merchant_features_daily'
@@ -198,7 +198,7 @@ FROM ref.merchants
 WHERE joined_for_promo = 'Y' AND joined_at >= DATE '2026-12-04';`, stats: { scanned: '1.2M', returned: '1', secs: 0.3 } },
 } satisfies Record<string, Query>
 
-// The follow-up the assistant drafts: turn this investigation's key check into a standing one.
+// The follow-up Terra drafts: turn this investigation's key check into a standing one.
 export const SCHEDULED_CHECK: Query = { fn: 'SQL', sql: `-- 1. A reusable view: share of merchant categories missing in the last hour
 REPLACE VIEW fraud.v_merchant_category_missing AS
 SELECT CAST(SUM(CASE WHEN merchant_category IS NULL THEN 1 ELSE 0 END) AS FLOAT)
@@ -426,11 +426,11 @@ export type PastIncident = {
 }
 export const OTHER_INCIDENTS: PastIncident[] = [
   { id: 'i2', code: 'INC-1987', model: 'fraud-score-v4.2', title: 'Fraud catch rate slowly fell over 3 weeks', type: 'Gradual drift', state: 'Resolved', when: '18 Nov',
-    behaviour: 'No single change found, so confidence stayed low. The assistant recommended retraining and showed the new fraud pattern it had spotted.',
+    behaviour: 'No single change found, so confidence stayed low. Terra recommended retraining and showed the new fraud pattern it had spotted.',
     metric: { k: 'Fraud caught', from: '78.6%', to: '74.9%', after: '78.9%' }, duration: '6 days', approvedBy: 'Maya',
     steps: [
       { t: 'Detected', at: 'Tue 12 Nov', text: 'Fraud caught had slipped 0.2 points a day for three weeks, then crossed the 75% alert level.' },
-      { t: 'Investigated', at: 'Tue 12 Nov', text: 'No pipeline, model or server change lined up with the decline. Confidence stayed low (41%), and the assistant said so.' },
+      { t: 'Investigated', at: 'Tue 12 Nov', text: 'No pipeline, model or server change lined up with the decline. Confidence stayed low (41%), and Terra said so.' },
       { t: 'Decided', at: 'Wed 13 Nov', text: 'Maya approved retraining on the last 60 days, including a new pattern: small test payments before a large one.' },
       { t: 'Resolved', at: 'Mon 18 Nov', text: 'The retrained model caught 78.9% of fraud in a week of shadow scoring, then replaced v4.1.' },
     ],
@@ -442,7 +442,7 @@ export const OTHER_INCIDENTS: PastIncident[] = [
     ],
     decision: 'Retrain on the last 60 days (approved by Maya).', outcome: 'Fraud caught back to 78.9%.', followUp: 'Added a monthly check for new spending patterns.' },
   { id: 'i3', code: 'INC-1952', model: 'credit-limit-v2', title: 'Slow responses, default values used', type: 'Infrastructure', state: 'Resolved', when: '09 Nov',
-    behaviour: 'Feature store timeouts meant the model fell back to default values. The assistant correctly identified infrastructure as the cause.',
+    behaviour: 'Feature store timeouts meant the model fell back to default values. Terra correctly identified infrastructure as the cause.',
     metric: { k: 'Response time', from: '96 ms', to: '410 ms', after: '101 ms' }, duration: '3 hours', approvedBy: 'Arjun (MLOps)',
     steps: [
       { t: 'Detected', at: 'Sat 09 Nov, 10:12', text: 'Response time jumped above 150 ms and suggested limits became unusually flat.' },
@@ -458,7 +458,7 @@ export const OTHER_INCIDENTS: PastIncident[] = [
     ],
     decision: 'Move the cache back to the previous cluster (approved by Arjun, MLOps).', outcome: 'Response time back to 101 ms, no defaults used.', followUp: 'Alert when more than 1% of lookups use default values.' },
   { id: 'i4', code: 'INC-1931', model: 'churn-v7', title: 'Precision looked like it dropped', type: 'Late labels', state: 'Closed · no action', when: '02 Nov',
-    behaviour: 'A vendor outage delayed the labels. The assistant recommended waiting, and the metric recovered on its own.',
+    behaviour: 'A vendor outage delayed the labels. Terra recommended waiting, and the metric recovered on its own.',
     metric: { k: 'Precision', from: '75.8%', to: '61.2%', after: '75.4%' }, duration: '4 days', approvedBy: 'Maya',
     steps: [
       { t: 'Detected', at: 'Tue 29 Oct', text: 'Precision appeared to fall by 14 points overnight.' },

@@ -1,17 +1,54 @@
 import type { ReactNode } from 'react'
-import { ArrowRight, Bell, Boxes, ChevronRight, Gauge } from 'lucide-react'
+import { ArrowRight, Bell, Boxes, ChevronRight, FlaskConical, Gauge, Inbox, NotebookPen } from 'lucide-react'
 import { OTHER_INCIDENTS } from '../data'
 import { stageLabel, type Scenario } from '../engine'
 import { AgentMark, Button, Card, CardHeader, Pill, cx, type Tone } from '../ui'
 
 // ------------------------------------------------------------------ home: where Maya lands after signing in
-// Alerts come first, ranked by how much they need her. The assistant has already started on the
+// Alerts come first, ranked by how much they need her. Terra has already started on the
 // one that matters, so the row says what it is doing, not just that something is wrong.
 type Watch = { model: string; title: string; detail: string; tone: Tone; level: string }
 const WATCHING: Watch[] = [
-  { model: 'credit-limit-v2', title: 'Responses a little slower since 07:00', detail: 'Still under the alert level. The assistant is keeping an eye on it.', tone: 'warn', level: 'Low' },
+  { model: 'credit-limit-v2', title: 'Responses a little slower since 07:00', detail: 'Still under the alert level. Terra is keeping an eye on it.', tone: 'warn', level: 'Low' },
   { model: 'churn-v7', title: 'Labels arriving late from one vendor', detail: 'Precision will look lower until they arrive. No action needed yet.', tone: 'info', level: 'Info' },
 ]
+
+// Her everyday work, so the page reads like her real day and not only the incident.
+const RUNS = [
+  { name: 'credit-limit-v3', what: 'Training · 62%', meta: 'About 40 min left', progress: 62 },
+  { name: 'churn-v8 sweep', what: '12 trials queued', meta: 'Starts after 11:00' },
+  { name: 'fraud-score-v4.2', what: 'Nightly back-test passed', meta: 'Today 05:40' },
+]
+const NOTEBOOKS = [
+  { name: 'merchant_category_eda', meta: 'Edited yesterday' },
+  { name: 'threshold_tuning_v4', meta: 'Edited Fri' },
+  { name: 'feature_drift_report', meta: 'Shared by Ravi · Thu' },
+]
+const REQUESTS = [
+  { who: 'Ravi Menon', what: 'Review the credit-limit-v3 validation report', meta: 'Due Wed' },
+  { who: 'Fraud Ops', what: 'Can we add device age as a feature?', meta: '2 comments' },
+  { who: 'Data engineering', what: 'merchant_features_daily schema change planned', meta: 'Thu · FYI' },
+]
+
+function WorkCard({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+  return (
+    <Card>
+      <CardHeader icon={icon} title={title} />
+      <ul className="divide-y border-t px-5">{children}</ul>
+    </Card>
+  )
+}
+function WorkRow({ title, meta, children }: { title: ReactNode; meta: string; children?: ReactNode }) {
+  return (
+    <li className="py-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="min-w-0 truncate text-[14px] text-foreground">{title}</span>
+        <span className="shrink-0 text-[12.5px] text-muted-foreground">{meta}</span>
+      </div>
+      {children}
+    </li>
+  )
+}
 
 type Go = (p: 'models' | 'monitoring' | 'incidents') => void
 
@@ -20,7 +57,7 @@ function Resource({ icon, label, value, desc, tag, primary, secondary }: { icon:
     <Card className="flex flex-col">
       <div className="flex-1 px-5 pt-5 pb-4">
         <div className="flex items-center gap-3">
-          <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary [&>svg]:size-6">{icon}</span>
+          <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground [&>svg]:size-6">{icon}</span>
           <div className="min-w-0 flex-1">
             <div className="text-[14px] leading-5 font-medium text-ink2">{label}</div>
             <div className="flex items-center gap-2"><span className="text-[24px] leading-7 font-semibold tracking-tight text-foreground tabular-nums">{value}</span>{tag}</div>
@@ -41,7 +78,10 @@ export function HomePage({ s, onOpen, onPreview, onAllIncidents, onPage }: { s: 
   const failing = open ? 2 : 0
   return (
     <div className="space-y-8">
-      <h1 className="text-[22px] font-semibold tracking-tight @3xl:text-2xl">Overview</h1>
+      <div>
+        <h1 className="text-[22px] font-semibold tracking-tight @3xl:text-2xl">Good morning, Maya</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Monday · Card fraud · Production</p>
+      </div>
 
       <section aria-labelledby="alerts-h" className="space-y-3">
         <h2 id="alerts-h" className="text-[17px] font-semibold tracking-tight">Needs attention</h2>
@@ -57,8 +97,8 @@ export function HomePage({ s, onOpen, onPreview, onAllIncidents, onPage }: { s: 
             </div>
             <div className="flex shrink-0 items-center justify-between gap-5 border-t pt-4 @3xl:justify-end @3xl:border-t-0 @3xl:border-l @3xl:pt-0 @3xl:pl-6">
               <span className="flex items-center gap-2.5">
-                <AgentMark size={18} />
-                <span className="leading-tight"><span className="block text-[12.5px] text-muted-foreground">Assistant</span><span className="block text-[14px] font-medium text-foreground">{stageLabel(s)}</span></span>
+                <AgentMark size={26} />
+                <span className="leading-tight"><span className="block text-[12.5px] text-muted-foreground">Terra</span><span className="block text-[14px] font-medium text-foreground">{stageLabel(s)}</span></span>
               </span>
               <span className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-4 text-[14px] font-medium text-primary-foreground shadow-xs transition group-hover:bg-primary/90">Open incident<ChevronRight size={14} className="transition group-hover:translate-x-0.5" /></span>
             </div>
@@ -74,12 +114,31 @@ export function HomePage({ s, onOpen, onPreview, onAllIncidents, onPage }: { s: 
         </Card>
       </section>
 
+      <section aria-labelledby="work-h" className="space-y-3">
+        <h2 id="work-h" className="text-[17px] font-semibold tracking-tight">Your work</h2>
+        <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-3">
+          <WorkCard icon={<FlaskConical />} title="Training and experiments">
+            {RUNS.map(r => (
+              <WorkRow key={r.name} title={<><span className="font-medium">{r.name}</span><span className="text-muted-foreground"> · {r.what}</span></>} meta={r.meta}>
+                {r.progress && <div className="mt-2 h-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={r.progress} aria-valuemin={0} aria-valuemax={100} aria-label={`${r.name} training progress`}><div className="h-full rounded-full bg-primary" style={{ width: `${r.progress}%` }} /></div>}
+              </WorkRow>
+            ))}
+          </WorkCard>
+          <WorkCard icon={<NotebookPen />} title="Recent notebooks">
+            {NOTEBOOKS.map(n => <WorkRow key={n.name} title={<span className="font-medium">{n.name}.ipynb</span>} meta={n.meta} />)}
+          </WorkCard>
+          <WorkCard icon={<Inbox />} title="Requests for you">
+            {REQUESTS.map(r => <WorkRow key={r.what} title={r.what} meta={r.meta}><div className="mt-0.5 text-[12.5px] text-muted-foreground">{r.who}</div></WorkRow>)}
+          </WorkCard>
+        </div>
+      </section>
+
       <section aria-labelledby="res-h" className="space-y-3">
         <h2 id="res-h" className="text-[17px] font-semibold tracking-tight">Card fraud · Production</h2>
         <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-3">
           <Resource icon={<Boxes size={20} />} label="Models" value="5" desc="Scoring live traffic in this workspace." tag={open && <Pill tone="bad">1 affected</Pill>} primary={['View models', () => onPage('models')]} />
           <Resource icon={<Gauge size={20} />} label="Checks" value="8" desc="Scheduled checks that run inside Teradata." tag={failing > 0 ? <Pill tone="bad">{failing} failing</Pill> : <Pill tone="ok">All passing</Pill>} primary={['View checks', () => onPage('monitoring')]} />
-          <Resource icon={<Bell size={20} />} label="Open incidents" value={open ? '1' : '0'} desc={open ? 'The assistant is investigating with you.' : 'The last incident is resolved.'} tag={open && <Pill tone="bad">High impact</Pill>} primary={['View incidents', () => onPage('incidents')]} />
+          <Resource icon={<Bell size={20} />} label="Open incidents" value={open ? '1' : '0'} desc={open ? 'Terra is investigating with you.' : 'The last incident is resolved.'} tag={open && <Pill tone="bad">High impact</Pill>} primary={['View incidents', () => onPage('incidents')]} />
         </div>
       </section>
 
@@ -94,7 +153,11 @@ export function HomePage({ s, onOpen, onPreview, onAllIncidents, onPage }: { s: 
   )
 }
 
-const ROW = 'grid w-full grid-cols-1 gap-1 px-5 py-3.5 text-left transition hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 @3xl:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1fr)_72px] @3xl:items-center @3xl:gap-4'
+// An inline call to action so every row reads as clickable, not just on hover.
+const RowCta = ({ label }: { label: string }) => (
+  <span className="flex items-center gap-1 text-[14px] font-medium text-primary @3xl:justify-end">{label}<ChevronRight className="size-4 transition-transform group-hover:translate-x-0.5" /></span>
+)
+const ROW = 'group grid w-full cursor-pointer grid-cols-1 gap-1 px-5 py-3.5 text-left transition hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 @3xl:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1fr)_72px_84px] @3xl:items-center @3xl:gap-4'
 
 function IncidentRows({ onPreview }: { onPreview: (id: string) => void }) {
   return (
@@ -106,6 +169,7 @@ function IncidentRows({ onPreview }: { onPreview: (id: string) => void }) {
             <span className="text-[14px] text-ink2">{i.type}</span>
             <span className="text-[14px] text-muted-foreground">{i.state}</span>
             <span className="text-[14px] text-muted-foreground @3xl:text-right">{i.when}</span>
+            <RowCta label="View" />
           </button>
         </li>
       ))}
@@ -129,6 +193,7 @@ export function IncidentsPage({ s, onOpen, onPreview }: { s: Scenario; onOpen: (
           <span className="text-[14px] text-ink2">Data pipeline</span>
           <span className={cx('text-[14px]', open ? 'text-bad' : 'text-ok')}>{stageLabel(s)}</span>
           <span className="text-[14px] text-muted-foreground @3xl:text-right">Today</span>
+          <RowCta label={open ? 'Investigate' : 'View'} />
         </button>
       </Card>
       <Card>

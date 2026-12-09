@@ -25,7 +25,7 @@ const driftConfig = { psi: { label: 'Drift score', color: 'var(--chart-muted)' }
 export function DriftBars({ ready }: { ready: boolean }) {
   const data = FEATURE_DRIFT.map(f => ({ name: f.name, psi: ready ? f.psi : 0.004, hot: f.psi > 0.25 }))
   return (
-    <ChartContainer config={driftConfig} className="aspect-auto h-full min-h-[188px] w-full flex-1"
+    <ChartContainer config={driftConfig} className="aspect-auto h-[200px] w-full"
       aria-label="Only merchant category changed (drift 0.41). The other 41 inputs stayed below 0.10.">
       <BarChart data={data} margin={{ top: 18, right: 4, left: 0, bottom: 0 }} barCategoryGap="18%" accessibilityLayer>
         <CartesianGrid vertical={false} />
@@ -74,7 +74,7 @@ function Meter({ v, domain, base, color, dim, warn }: { v: number; domain: [numb
       <span className={cx('flex items-center gap-1 text-[14px] font-semibold tabular-nums', warn ? 'text-bad' : dim ? 'text-muted-foreground' : 'text-foreground')}>
         {warn && <AlertTriangle size={12} aria-hidden />}<span aria-hidden className="font-normal text-muted-foreground">≈</span>{v.toFixed(1)}%
       </span>
-      <span className="relative mt-1.5 block h-1.5 rounded-full bg-muted">
+      <span className="relative mt-1.5 block h-1.5 rounded-full bg-foreground/10">
         <span className="meter-fill absolute inset-y-0 left-0 rounded-full" style={{ width: pct(v), background: color, opacity: dim ? 0.35 : 1 }} />
         <span aria-hidden className="absolute -top-[3px] -bottom-[3px] w-0.5 -translate-x-1/2 rounded-full bg-foreground/70" style={{ left: pct(base) }} />
       </span>

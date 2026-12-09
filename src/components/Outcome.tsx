@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Activity, AlertOctagon, CalendarClock, CheckCircle2, Circle, Copy, Database, Download, FileText, ListChecks, Loader2, RotateCcw, ScrollText, Timer, Clock3, UserCheck } from 'lucide-react'
+import { Activity, AlertOctagon, CalendarClock, CheckCircle2, Circle, Copy, Database, Download, FileText, ListChecks, Loader2, RotateCcw, ScrollText, Clock3, UserCheck } from 'lucide-react'
 import { fmt, SCHEDULED_CHECK, SOURCE_ORDER, type TZ } from '../data'
 import { clockDate, type Scenario } from '../engine'
 import { RecoveryArea } from './charts'
@@ -31,7 +31,7 @@ export function Execution({ s }: { s: Scenario }) {
         <RecoveryArea points={s.recovery} target={target} bad={s.stage === 'reopened'} />
         {s.stage === 'reopened' && (
           <div className="mx-5 mb-5 flex flex-wrap items-center justify-between gap-3 rounded-md bg-bad-soft px-4 py-3">
-            <p className="text-[14px] leading-relaxed text-foreground">Precision stayed at <b className="text-bad">84.2%</b>. The assistant estimated 90.1%, so its diagnosis was incomplete.</p>
+            <p className="text-[14px] leading-relaxed text-foreground">Precision stayed at <b className="text-bad">84.2%</b>. Terra estimated 90.1%, so its diagnosis was incomplete.</p>
             <Button variant="secondary" size="sm" onClick={() => s.act('reinvestigate')}><RotateCcw />Re-open</Button>
           </div>
         )}
@@ -65,7 +65,7 @@ export function Resolution({ s, tz }: { s: Scenario; tz: TZ }) {
               <h2 className="mt-1.5 text-[20px] font-semibold tracking-tight">{closed ? 'Closed without an immediate fix' : <>Precision is back to <span className="text-ok tabular-nums">{final.toFixed(1)}%</span><span className="text-muted-foreground font-normal"> from 83.0%</span></>}</h2>
               <p className="mt-1 max-w-[72ch] text-[15px] text-ink2"><span className="font-medium text-foreground">Cause: {cause.title.toLowerCase()}.</span> {cause.summary}</p>
             </div>
-            <Button onClick={() => setReport(true)} className="border-transparent bg-primary/10 text-primary shadow-none hover:bg-primary/15 hover:text-primary"><FileText />Incident report</Button>
+            <Button onClick={() => setReport(true)} className="border-transparent bg-muted text-primary shadow-none hover:bg-muted/70 hover:text-primary [&_svg]:text-muted-foreground"><FileText />Incident report</Button>
           </div>
         </div>
       </Card>
@@ -78,13 +78,13 @@ export function Resolution({ s, tz }: { s: Scenario; tz: TZ }) {
 
       <div className="grid grid-cols-1 gap-4 @4xl:grid-cols-2">
         <Card>
-          <CardHeader icon={<ListChecks size={15} />} title="Suggested follow-ups" subtitle="Drafted by the assistant. Nothing is created until you accept it." />
+          <CardHeader icon={<ListChecks size={15} />} title="Suggested follow-ups" subtitle="Drafted by Terra. Nothing is created until you accept it." />
           <ScheduledCheck s={s} />
           <ul className="divide-y px-5 pb-3">
             <FollowUp who="Data Engineering" what="Fix the merchant code mapping for the new list (14,203 codes)" tag="Ticket draft" />
             <FollowUp who="You" what="Retrain the fraud model on the new merchant categories" tag="Scheduled" />
             {s.flags.round === 2 && <FollowUp who="MLOps" what="Track server threshold settings in the model registry" tag="Ticket draft" />}
-            <FollowUp who="Platform admin" what="Connect the business calendar so the assistant can see promotions" tag="Needs admin approval" />
+            <FollowUp who="Platform admin" what="Connect the business calendar so Terra can see promotions" tag="Needs admin approval" />
           </ul>
         </Card>
         <Card>
@@ -108,7 +108,7 @@ export function Resolution({ s, tz }: { s: Scenario; tz: TZ }) {
                 </li>
               )
             })}
-            {s.flags.challenged && <li className="py-2.5 text-[13.5px] text-muted-foreground">You questioned the server upgrade. The assistant checked again, and the check is on record.</li>}
+            {s.flags.challenged && <li className="py-2.5 text-[13.5px] text-muted-foreground">You questioned the server upgrade. Terra checked again, and the check is on record.</li>}
           </ul>
         </Card>
       </div>
@@ -122,7 +122,7 @@ function Big({ icon, k, v, sub }: { icon: React.ReactNode; k: string; v: string;
   return (
     <Card className="px-5 py-5">
       <div className="flex items-center gap-3">
-        <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary [&>svg]:size-6">{icon}</span>
+        <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground [&>svg]:size-6">{icon}</span>
         <div className="min-w-0">
           <dt className="text-[14px] leading-5 font-medium text-ink2">{k}</dt>
           <dd className="text-[24px] leading-7 font-semibold tracking-tight tabular-nums text-foreground">{v}</dd>
@@ -132,7 +132,7 @@ function Big({ icon, k, v, sub }: { icon: React.ReactNode; k: string; v: string;
     </Card>
   )
 }
-// The assistant offers to keep watching for this exact failure. Nothing is created until Maya approves.
+// Terra offers to keep watching for this exact failure. Nothing is created until Maya approves.
 function ScheduledCheck({ s }: { s: Scenario }) {
   const [sql, setSql] = useState(false)
   const done = s.flags.scheduled
@@ -187,7 +187,7 @@ export function AuditTable({ s, tz, compact }: { s: Scenario; tz: TZ; compact?: 
             <TableRow key={a.id}>
               <TableCell className="py-2 align-top font-mono text-[12.5px] text-muted-foreground">{fmt(clockDate(a.at), tz, false)}</TableCell>
               <TableCell className="py-2 align-top">
-                <span className={cx('text-xs font-medium', a.actor === 'Maya' ? 'text-warn' : a.actor === 'Agent' ? 'text-agent' : 'text-muted-foreground')}>{a.actor === 'Agent' ? 'Assistant' : a.actor === 'Maya' ? 'You' : a.actor}</span>
+                <span className={cx('text-xs font-medium', a.actor === 'Maya' ? 'text-warn' : a.actor === 'Agent' ? 'text-agent' : 'text-muted-foreground')}>{a.actor === 'Agent' ? 'Terra' : a.actor === 'Maya' ? 'You' : a.actor}</span>
               </TableCell>
               <TableCell className="py-2 align-top">
                 <Pill tone={a.kind === 'write' ? 'ok' : a.kind === 'decision' ? 'warn' : 'neutral'}>{KIND_LABEL[a.kind]}</Pill>
@@ -202,8 +202,7 @@ export function AuditTable({ s, tz, compact }: { s: Scenario; tz: TZ; compact?: 
   if (compact) return list
   return (
     <Card>
-      <CardHeader icon={<Timer size={15} />} title="Audit log" subtitle="Every read, decision and change, in order. Exported with the report." />
-      {list}
+      <div className="pt-2">{list}</div>
     </Card>
   )
 }
@@ -211,7 +210,7 @@ export function AuditTable({ s, tz, compact }: { s: Scenario; tz: TZ; compact?: 
 // Every query behind the findings, in the order the evidence lists them, ready to re-run.
 function allQueries(s: Scenario) {
   const seen = new Set<string>()
-  const parts = ['-- INC-2041 · fraud-score-v4.2 · queries the assistant ran (all read-only, inside Teradata)', '']
+  const parts = ['-- INC-2041 · fraud-score-v4.2 · queries Terra ran (all read-only, inside Teradata)', '']
   ;[...s.causes].sort((a, b) => b.confidence - a.confidence).forEach(c => c.evidence.forEach(e => {
     if (!e.q || seen.has(e.q.sql)) return
     seen.add(e.q.sql)
@@ -243,7 +242,7 @@ function Report({ open, onClose, s, tz }: { open: boolean; onClose: () => void; 
     `OUTCOME`,
     `Precision ${(s.recovery.at(-1) ?? 83).toFixed(1)}% after the change.`,
     ``,
-    `AUDIT ENTRIES: ${s.audit.length} · drafted by the investigation assistant · reviewed by the owner`,
+    `AUDIT ENTRIES: ${s.audit.length} · drafted by Terra, the investigation agent · reviewed by the owner`,
   ].join('\n')
   const queries = allQueries(s)
   return (

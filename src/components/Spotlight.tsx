@@ -3,42 +3,57 @@ import { ArrowLeft, ArrowRight, X } from 'lucide-react'
 import type { Scenario } from '../engine'
 import { AgentMark, Button } from '../ui'
 
-// The assistant points at the workspace. Everything except the section it is talking about
+// Terra points at the workspace. Everything except the section it is talking about
 // is dimmed, and its note sits directly under that section, so the eye never has to travel.
 // The page underneath stays usable. In a walkthrough Maya sets the pace: nothing moves on
 // until she clicks Next.
 const PAD = 8     // breathing room between the section and the lit window
 const GAP = 14    // space between the lit window and the note
+type Box = { left: number; top: number; right: number; bottom: number }
 export function Spotlight({ s }: { s: Scenario }) {
-  const [rect, setRect] = useState<DOMRect | null>(null)
+  const [rect, setRect] = useState<Box | null>(null)
   const cardRef = useRef<HTMLDivElement>(null)
   const cardH = useRef(160)
   const [, force] = useState(0)
+  const shown = useRef<Box | null>(null)
   const id = s.spot?.id
   const step = s.spot?.step ? s.spot.step.split('/').map(Number) as [number, number] : null
 
+  // Track the section every frame, so the lit window stays glued to it while the page scrolls.
+  // On a new step the window glides from where it was: an offset that eases to zero.
   useEffect(() => {
-    if (!id) { setRect(null); return }
-    let scrolled = false
-    const measure = () => {
-      const el = document.querySelector(`[data-spot="${id}"]`) as HTMLElement | null
-      if (!el) return
-      if (!scrolled) {
-        // Scroll so the section and its note are seen together, centred as a pair.
+    if (!id) { setRect(null); shown.current = null; return }
+    let scrolled = false, first = true, raf = 0, lastH = -1, still = 0
+    let off: Box = { left: 0, top: 0, right: 0, bottom: 0 }
+    const tick = () => {
+      // the same block can exist twice (narrow and wide layouts); point at the one on screen
+      const el = ([...document.querySelectorAll(`[data-spot="${id}"]`)] as HTMLElement[]).find(e => e.offsetParent !== null) ?? null
+      if (el) {
         const r = el.getBoundingClientRect()
-        const pair = r.height + PAD * 2 + GAP + cardH.current
-        el.style.scrollMarginTop = `${PAD + 16}px`
-        el.style.scrollMarginBottom = `${PAD + GAP + cardH.current + 16}px`
-        el.scrollIntoView({ behavior: 'smooth', block: pair < window.innerHeight - 40 ? 'center' : 'start' })
-        scrolled = true
+        // wait until the section has finished opening, so the scroll lands on its final size
+        still = Math.abs(r.height - lastH) < 0.5 ? still + 1 : 0
+        lastH = r.height
+        if (!scrolled && still >= 4) {
+          // Scroll so the section and its note are seen together, centred as a pair.
+          const pair = r.height + PAD * 2 + GAP + cardH.current
+          el.style.scrollMarginTop = `${PAD + 16}px`
+          el.style.scrollMarginBottom = `${PAD + GAP + cardH.current + 16}px`
+          el.scrollIntoView({ behavior: 'smooth', block: pair < window.innerHeight - 40 ? 'center' : 'start' })
+          scrolled = true
+        }
+        const p = shown.current
+        if (first) { off = p ? { left: p.left - r.left, top: p.top - r.top, right: p.right - r.right, bottom: p.bottom - r.bottom } : off; first = false }
+        else { const k = 0.8; off = { left: off.left * k, top: off.top * k, right: off.right * k, bottom: off.bottom * k } }
+        const box = { left: r.left + off.left, top: r.top + off.top, right: r.right + off.right, bottom: r.bottom + off.bottom }
+        if (!p || Math.abs(p.left - box.left) + Math.abs(p.top - box.top) + Math.abs(p.right - box.right) + Math.abs(p.bottom - box.bottom) > 0.3) {
+          shown.current = box
+          setRect(box)
+        }
       }
-      setRect(el.getBoundingClientRect())
+      raf = requestAnimationFrame(tick)
     }
-    // Poll on a timer (not animation frames) so it keeps tracking in background tabs too.
-    const t = setTimeout(measure, 60)
-    const iv = setInterval(measure, 50)
-    window.addEventListener('scroll', measure, true)
-    return () => { clearTimeout(t); clearInterval(iv); window.removeEventListener('scroll', measure, true) }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
   }, [id, s.spot?.n])
 
   // Keyboard: → next, ← back, Esc ends.
@@ -84,22 +99,22 @@ export function Spotlight({ s }: { s: Scenario }) {
   const last = step ? step[0] === step[1] : false
 
   return (
-    // Plain CSS entrance (no exit animation), so only one note ever exists at a time.
-    <div key={s.spot.n} className="pointer-events-none fixed inset-0 z-30 animate-in fade-in-0 duration-300">
+    // Stays mounted across steps, so the dim never flickers; only the note's text changes.
+    <div className="pointer-events-none fixed inset-0 z-30 animate-in fade-in-0 duration-300">
       {/* The dimmed page is the window's own shadow, so the lit area is a true cut-out. */}
-      <div className="absolute rounded-xl ring-1 ring-white/25 transition-[left,top,width,height] duration-300 ease-out"
-        style={{ left: win.left, top: win.top, width: win.right - win.left, height: win.bottom - win.top,
+      <div className="absolute top-0 left-0 rounded-xl ring-1 ring-white/25 will-change-transform"
+        style={{ transform: `translate3d(${win.left}px, ${win.top}px, 0)`, width: win.right - win.left, height: win.bottom - win.top,
           boxShadow: '0 0 0 200vmax color-mix(in oklch, oklch(0.16 0.02 265) 62%, transparent)' }} />
       <div ref={cardRef}
-        className={`pointer-events-auto absolute rounded-xl bg-popover p-4 text-popover-foreground shadow-float animate-in fade-in-0 duration-300 ${place === 'above' ? 'slide-in-from-bottom-1' : 'slide-in-from-top-1'}`}
-        style={{ left, top, width: w }} role="dialog" aria-label={step ? `Walkthrough, step ${step[0]} of ${step[1]}` : 'Assistant note'} aria-live="polite">
+        className="pointer-events-auto absolute top-0 left-0 rounded-xl bg-popover p-4 text-popover-foreground shadow-float will-change-transform"
+        style={{ transform: `translate3d(${left}px, ${top}px, 0)`, width: w }} role="dialog" aria-label={step ? `Walkthrough, step ${step[0]} of ${step[1]}` : 'Note from Terra'} aria-live="polite">
         {place !== 'inside' && (
-          <span aria-hidden className="absolute size-3 rotate-45 bg-popover"
-            style={{ left: notchX, ...(place === 'below' ? { top: -6 } : { bottom: -6 }) }} />
+          <span aria-hidden className="absolute size-3.5 rotate-45 rounded-[3px] bg-popover"
+            style={{ left: notchX, ...(place === 'below' ? { top: -5 } : { bottom: -5 }) }} />
         )}
         <div className="relative flex items-start gap-3">
           <AgentMark size={20} className="mt-0.5" />
-          <p className="min-w-0 flex-1 text-[15px] leading-relaxed text-foreground">{s.spot.note}</p>
+          <p key={s.spot.n} className="min-w-0 flex-1 text-[15px] leading-relaxed text-foreground animate-in fade-in-0 duration-300">{s.spot.note}</p>
           <button onClick={() => s.clearSpot()} aria-label={step ? 'End walkthrough' : 'Dismiss'}
             className="-mr-1 -mt-1 shrink-0 rounded-sm p-1 text-muted-foreground transition hover:bg-accent hover:text-foreground">
             <X size={14} />

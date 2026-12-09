@@ -64,7 +64,7 @@ export function Causes({ s }: { s: Scenario }) {
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-[min(320px,calc(100vw-24px))]">
-                  <DropdownMenuLabel className="text-[13px] text-muted-foreground">{i === 0 ? 'What do you think it is instead?' : 'Tell the assistant'}</DropdownMenuLabel>
+                  <DropdownMenuLabel className="text-[13px] text-muted-foreground">{i === 0 ? 'What do you think it is instead?' : 'Tell Terra'}</DropdownMenuLabel>
                   {(i === 0 ? sorted.slice(1) : [c]).map(o => (
                     <DropdownMenuItem key={o.id} onSelect={() => s.act('challenge-cause', o.id)} className="justify-between text-[14px]">
                       <span>{o.title}</span><span className="font-mono text-[12px] text-muted-foreground">{o.confidence}%</span>
@@ -216,17 +216,17 @@ const SCOPE: Record<string, string> = {
   pipelineLogs: 'Data updates and warnings, Sat 00:00–04:00',
 }
 
-// Where the assistant looked. The findings live in the evidence; this card answers
+// Where Terra looked. The findings live in the evidence; this card answers
 // "what did it read, and what is it blind to?"
-export function Coverage({ s }: { s: Scenario }) {
+export function Coverage({ s, bare }: { s: Scenario; bare?: boolean }) {
   const notChecked = SOURCE_ORDER.filter(id => s.sources[id] === 'timeout' || s.sources[id] === 'denied')
   const read = SOURCE_ORDER.filter(id => s.sources[id] === 'done').length
   const busy = SOURCE_ORDER.some(id => s.sources[id] === 'running' || s.sources[id] === 'queued')
   return (
-    <div data-spot="coverage" className="h-full"><Card className="h-full">
-      <CardHeader icon={<Eye size={15} />} title="Where the assistant looked" subtitle="Anything it couldn’t read lowers its confidence"
-        right={notChecked.length ? <Pill tone="warn">{notChecked.length} couldn’t be read</Pill> : busy ? <Pill tone="agent"><Loader2 className="animate-spin" />{read} of 5 read</Pill> : null} />
-      <ul className="divide-y px-5 pb-3">
+    <div data-spot="coverage" className="h-full"><Card className={cx('h-full', bare && 'border-0 bg-transparent py-0 shadow-none')}>
+      {!bare && <CardHeader icon={<Eye size={15} />} title="Where Terra looked" subtitle="Anything it couldn’t read lowers its confidence"
+        right={notChecked.length ? <Pill tone="warn">{notChecked.length} couldn’t be read</Pill> : busy ? <Pill tone="agent"><Loader2 className="animate-spin" />{read} of 5 read</Pill> : null} />}
+      <ul className={cx('divide-y pb-3', bare ? 'px-1' : 'px-5')}>
         {SOURCE_ORDER.map(id => <SourceRow key={id} id={id} st={s.sources[id]} />)}
         <li className="flex items-center gap-3 py-2.5">
           <span className="grid size-7 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"><SourceIcon id="user" size={14} /></span>
@@ -237,7 +237,7 @@ export function Coverage({ s }: { s: Scenario }) {
           {s.flags.context ? <CheckCircle2 size={15} className="shrink-0 text-ok" aria-label="Added by you" /> : <Minus size={15} className="shrink-0 text-faint" aria-label="Not connected" />}
         </li>
       </ul>
-      <p className="flex items-start gap-2 px-5 pb-4 text-[13px] leading-snug text-muted-foreground">
+      <p className={cx('flex items-start gap-2 pb-1 text-[13px] leading-snug text-muted-foreground', bare ? 'px-1' : 'px-5 pb-4')}>
         <Database size={13} className="mt-px shrink-0" />All checks ran inside Teradata. No data was extracted.
       </p>
     </Card></div>

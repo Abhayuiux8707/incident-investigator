@@ -14,12 +14,16 @@ import { AccessMenu } from './Access'
 import { Spinner } from '@/components/ui/spinner'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 
-// The assistant's side panel, built from shadcn's chat primitives:
-// Message + Bubble for what people say, Marker for what the assistant did.
+// Terra's side panel, built from shadcn's chat primitives:
+// Message + Bubble for what people say, Marker for what Terra did.
 export function AgentPanel({ s, tz }: { s: Scenario; tz: TZ }) {
   const scroller = useRef<HTMLDivElement>(null)
   const [planOpen, setPlanOpen] = useState(false)
   const [text, setText] = useState('')
+  // Resting state: a welcome until Maya engages; the investigation log waits behind it.
+  const [welcome, setWelcome] = useState(true)
+  const engaged = s.feed.some(m => m.role === 'user') || s.touring || s.approvalOpen
+  useEffect(() => { if (engaged) setWelcome(false) }, [engaged])
 
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' })
@@ -32,21 +36,22 @@ export function AgentPanel({ s, tz }: { s: Scenario; tz: TZ }) {
   const liveIds = s.feed.find(m => m.id === lastActions)?.actions?.map(a => a.id) ?? []
   const chips = suggestions(s).filter(c => !liveIds.includes(c.id))
   const voice = useVoice(t => setText(t))
-  const send = () => { if (text.trim() && !s.busy) { s.act('free', text.trim()); setText('') } }
+  const send = () => { if (text.trim() && !s.busy) { setWelcome(false); s.act('free', text.trim()); setText('') } }
 
   return (
-    <aside className="flex h-full min-h-0 flex-col border-l bg-background" aria-label="Investigation assistant">
+    <aside className="flex h-full min-h-0 flex-col border-l bg-background" aria-label="Terra, investigation agent">
       <header className="relative flex h-12 shrink-0 items-center justify-between border-b px-4">
         <div className="flex items-center gap-2.5">
           <AgentMark size={24} active={!!s.busy} />
           <div className="leading-tight">
-            <div className="text-sm font-semibold">Investigation assistant</div>
+            <div className="text-sm font-semibold">Terra</div><div className="text-[12px] text-muted-foreground">Investigation agent</div>
           </div>
         </div>
         <span className="flex items-center"><AccessMenu />
-        <Button size="sm" variant="ghost" className="size-8 p-0" onClick={() => s.setPanelOpen(false)} aria-label="Close assistant" title="Close"><X /></Button></span>
+        <Button size="sm" variant="ghost" className="size-8 p-0" onClick={() => s.setPanelOpen(false)} aria-label="Close Terra" title="Close"><X /></Button></span>
       </header>
 
+      {welcome ? <Welcome s={s} onStart={() => setWelcome(false)} /> : <>
       {/* what it is checking */}
       <div className="shrink-0 border-b">
         <button onClick={() => setPlanOpen(o => !o)} className="flex w-full items-center justify-between px-4 py-2.5 text-left hover:bg-muted/50" aria-expanded={planOpen}>
@@ -95,9 +100,11 @@ export function AgentPanel({ s, tz }: { s: Scenario; tz: TZ }) {
         </MessageGroup>
       </div>
 
+      </>}
+
       {/* composer */}
       <div className="shrink-0 border-t p-3">
-        {chips.length > 0 && (
+        {!welcome && chips.length > 0 && (
           <div className="mb-2.5 flex flex-wrap gap-1.5">
             {chips.map(c => (
               <Button key={c.id} size="sm" variant="secondary" onClick={() => s.act(c.id)} disabled={!!s.busy} className="h-7 rounded-full px-3 text-xs font-normal">
@@ -107,7 +114,7 @@ export function AgentPanel({ s, tz }: { s: Scenario; tz: TZ }) {
           </div>
         )}
         <InputGroup>
-          <InputGroupTextarea value={text} onChange={e => setText(e.target.value)} rows={1} placeholder="Ask a question or tell it what you know…" aria-label="Message the assistant"
+          <InputGroupTextarea value={text} onChange={e => setText(e.target.value)} rows={1} placeholder="Ask a question or tell it what you know…" aria-label="Message Terra"
             className="max-h-32 min-h-10 text-sm"
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} />
           <InputGroupAddon align="block-end" className="justify-between">
@@ -129,10 +136,46 @@ export function AgentPanel({ s, tz }: { s: Scenario; tz: TZ }) {
   )
 }
 
+function Welcome({ s, onStart }: { s: Scenario; onStart: () => void }) {
+  const found = s.revealed
+  const ask = (q: string) => { onStart(); s.act('free', q) }
+  return (
+    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-10">
+      <div className="flex flex-col items-center text-center">
+        <AgentMark size={44} active={!!s.busy} />
+        <h2 className="mt-5 text-[20px] font-semibold tracking-tight">Hi Maya, I’m Terra</h2>
+        <p className="mt-2 max-w-[300px] text-[14px] leading-relaxed text-muted-foreground">I watch your models, investigate problems inside Teradata and suggest fixes. I only read data until you approve a change.</p>
+      </div>
+
+      <div className="mt-8 rounded-lg border p-4">
+        <p className="text-[12.5px] font-medium text-muted-foreground">INC-2041 · fraud-score-v4.2</p>
+        <p className="mt-1.5 text-[14px] leading-relaxed text-foreground">
+          {found
+            ? <>I looked into the precision drop and found the likely cause: a data pipeline update on Saturday at 02:00. I’m 72% sure. Want me to walk you through it?</>
+            : <>Precision on the fraud model dropped this weekend, so I started looking into it. Want to follow along while I check?</>}
+        </p>
+        <div className="mt-3.5 flex flex-wrap gap-2">
+          {found
+            ? <><Button size="sm" variant="primary" onClick={() => { onStart(); s.act('tour') }}>Walk me through it</Button><Button size="sm" onClick={onStart}>See the investigation</Button></>
+            : <Button size="sm" variant="primary" onClick={onStart}>Follow along</Button>}
+        </div>
+      </div>
+
+      <p className="mt-8 text-[12.5px] font-medium text-muted-foreground">Or ask me</p>
+      <div className="mt-2 flex flex-col gap-1.5">
+        {['What changed in my models overnight?', 'How is the credit-limit-v3 training going?', 'Summarise this week’s model health'].map(q => (
+          <button key={q} onClick={() => ask(q)} disabled={!!s.busy}
+            className="rounded-md border px-3 py-2 text-left text-[13.5px] text-ink2 transition hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50">{q}</button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 function FeedItem({ m, tz, s, live }: { m: Msg; tz: TZ; s: Scenario; live: boolean }) {
   const time = fmt(clockDate(m.at), tz, false)
 
-  // What the assistant did: a quiet step line, not a message.
+  // What Terra did: a quiet step line, not a message.
   if (m.kind === 'action') {
     return (
       <motion.div initial={{ opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }}>
@@ -176,7 +219,7 @@ function FeedItem({ m, tz, s, live }: { m: Msg; tz: TZ; s: Scenario; live: boole
             : <AgentMark size={24} />}
         </MessageAvatar>
         <MessageContent className="gap-2">
-          <MessageHeader className="px-0">{isRavi ? 'Ravi Menon · MLOps' : 'Assistant'} · {time}</MessageHeader>
+          <MessageHeader className="px-0">{isRavi ? 'Ravi Menon · MLOps' : 'Terra'} · {time}</MessageHeader>
           <Bubble variant={isRavi ? 'muted' : 'outline'} className="max-w-full">
             <BubbleContent className={cx('w-full rounded-lg px-3.5 py-3 text-[14px] shadow-xs',
               tone === 'warn' && 'border-l-2 border-l-warn', tone === 'bad' && 'border-l-2 border-l-bad', tone === 'ok' && 'border-l-2 border-l-ok')}>

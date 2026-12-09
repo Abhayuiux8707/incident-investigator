@@ -56,8 +56,9 @@
   --chart-1: var(--primary);
   --chart-2: var(--series-amber);
   --chart-3: var(--series-teal);
-  --agent: oklch(0.53 0.21 293);
+  --agent: oklch(0.21 0.02 265);
   --agent-soft: oklch(0.965 0.02 293);
+  --agent-accent: oklch(0.56 0.22 293);
   --agent-grad: linear-gradient(115deg, #ec4899 0%, #a855f7 30%, #6366f1 55%, #3b82f6 75%, #a855f7 90%, #ec4899 100%);
   --shadow-float: 0 1px 2px rgb(15 23 42 / 0.06), 0 8px 28px -6px rgb(15 23 42 / 0.16);
 }
@@ -108,8 +109,9 @@
   --chart-1: var(--primary);
   --chart-2: var(--series-amber);
   --chart-3: var(--series-teal);
-  --agent: oklch(0.76 0.14 293);
+  --agent: oklch(0.95 0.01 265);
   --agent-soft: oklch(0.76 0.14 293 / 12%);
+  --agent-accent: oklch(0.74 0.16 293);
   --shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 30px -8px rgb(0 0 0 / 0.6);
 }
 
@@ -173,6 +175,7 @@
   --color-series-teal: var(--series-teal);
   --color-agent: var(--agent);
   --color-agent-soft: var(--agent-soft);
+  --color-agent-accent: var(--agent-accent);
   --shadow-float: var(--shadow-float);
 }
 
@@ -210,20 +213,15 @@
   color: transparent;
 }
 
-/* 1px gradient hairline for assistant surfaces: brand blue fading to a cool violet, static */
-.agent-border {
-  position: relative;
-  border-color: transparent !important;
-  /* no stroke: a soft blue/violet glow that slowly travels around the card */
-  animation: agent-orbit 8s linear infinite;
-}
+/* Terra surfaces: no stroke, a soft blue/violet glow that slowly travels around the card */
+.agent-border { position: relative; border-color: transparent !important; animation: agent-orbit 8s linear infinite; }
 @keyframes agent-orbit {
-  0%, 100% { box-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground) 5%, transparent), 0 -10px 28px -14px color-mix(in oklch, var(--primary) 30%, transparent), 0 10px 28px -14px color-mix(in oklch, #a855f7 26%, transparent); }
-  25% { box-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground) 5%, transparent), 12px 0 28px -14px color-mix(in oklch, var(--primary) 30%, transparent), -12px 0 28px -14px color-mix(in oklch, #a855f7 26%, transparent); }
-  50% { box-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground) 5%, transparent), 0 10px 28px -14px color-mix(in oklch, var(--primary) 30%, transparent), 0 -10px 28px -14px color-mix(in oklch, #a855f7 26%, transparent); }
-  75% { box-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground) 5%, transparent), -12px 0 28px -14px color-mix(in oklch, var(--primary) 30%, transparent), 12px 0 28px -14px color-mix(in oklch, #a855f7 26%, transparent); }
+  0%, 100% { box-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground) 5%, transparent), 0 -10px 28px -14px color-mix(in oklch, var(--primary) 30%, transparent), 0 10px 28px -14px color-mix(in oklch, var(--agent-accent) 32%, transparent); }
+  25% { box-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground) 5%, transparent), 12px 0 28px -14px color-mix(in oklch, var(--primary) 30%, transparent), -12px 0 28px -14px color-mix(in oklch, var(--agent-accent) 32%, transparent); }
+  50% { box-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground) 5%, transparent), 0 10px 28px -14px color-mix(in oklch, var(--primary) 30%, transparent), 0 -10px 28px -14px color-mix(in oklch, var(--agent-accent) 32%, transparent); }
+  75% { box-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground) 5%, transparent), -12px 0 28px -14px color-mix(in oklch, var(--primary) 30%, transparent), 12px 0 28px -14px color-mix(in oklch, var(--agent-accent) 32%, transparent); }
 }
-@media (prefers-reduced-motion: reduce) { .agent-border { animation: none; box-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground) 5%, transparent), 0 10px 28px -14px color-mix(in oklch, var(--primary) 26%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .agent-border { animation: none; box-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground) 5%, transparent), 0 10px 28px -14px color-mix(in oklch, var(--agent-accent) 28%, transparent); } }
 
 /* rotating halo used while the assistant is working */
 .agent-halo { position: absolute; inset: -3px; border-radius: 9999px; overflow: hidden; }

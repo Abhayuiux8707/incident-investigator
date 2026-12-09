@@ -3,16 +3,16 @@ import { SOURCES, SOURCE_ORDER } from '../data'
 import { Button, SourceIcon } from '../ui'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 
-// What the assistant can read and change. Lives in the assistant's own header.
+// What Terra can read and change. Lives in Terra's own header.
 export function AccessMenu() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button size="sm" variant="ghost" className="size-8 p-0" aria-label="What the assistant can access" title="What the assistant can access"><ShieldCheck /></Button>
+        <Button size="sm" variant="ghost" className="size-8 p-0" aria-label="What Terra can access" title="What Terra can access"><ShieldCheck /></Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[min(420px,calc(100vw-24px))] p-4">
-        <div className="text-[15px] font-semibold">What the assistant can access</div>
-        <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">The assistant decides what to check. Teradata runs every check in-database, so the data never leaves it. It can’t change anything on its own.</p>
+        <div className="text-[15px] font-semibold">What Terra can access</div>
+        <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">Terra decides what to check. Teradata runs every check in-database, so the data never leaves it. It can’t change anything on its own.</p>
         <table className="mt-3 w-full text-[13.5px]">
           <thead><tr className="text-left text-[12px] text-muted-foreground"><th className="pb-1.5 font-medium">Source</th><th className="pb-1.5 font-medium">Can read</th><th className="pb-1.5 font-medium">Can change</th></tr></thead>
           <tbody>

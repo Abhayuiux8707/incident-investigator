@@ -114,7 +114,7 @@ function ModelDetail({ m, s, onBack, onOpenIncident }: { m: Model; s: Scenario; 
           <AlertCircle size={16} className="shrink-0 text-bad" />
           <div className="min-w-0 flex-1 text-[13px]">
             <div className="font-medium text-foreground">INC-2041 · Fraud model precision dropped</div>
-            <div className="text-ink2">About 1,900 good transactions a day are being flagged as fraud. The assistant has found the likely cause.</div>
+            <div className="text-ink2">About 1,900 good transactions a day are being flagged as fraud. Terra has found the likely cause.</div>
           </div>
           <Button variant="primary" size="sm" onClick={onOpenIncident}>Open incident</Button>
         </div>

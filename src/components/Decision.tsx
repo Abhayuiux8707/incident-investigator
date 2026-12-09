@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { AlertTriangle, ChevronDown, CheckCircle2, Clock, GitCompare, ShieldCheck, Undo2, Users } from 'lucide-react'
+import { AlertTriangle, ChevronDown, CheckCircle2, Clock, GitCompare, Undo2, Users } from 'lucide-react'
 import { BASE_RECALL } from '../data'
 import type { Scenario } from '../engine'
 import { OptionsCompare } from './charts'
@@ -18,7 +18,7 @@ export function DecisionRoom({ s }: { s: Scenario }) {
     <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
       <Card>
         <CardHeader icon={<GitCompare size={15} />} title="Fix options"
-          subtitle="Each option was tested by replaying the last 56 hours of real traffic. Numbers with ≈ are estimated by the assistant; the rest are measured in Teradata." />
+          subtitle="Each option was tested by replaying the last 56 hours of real traffic. Numbers with ≈ are estimated by Terra; the rest are measured in Teradata." />
         <OptionsCompare options={s.options} chosen={chosen.id} recommended={s.recommended} disabled={locked} onChoose={id => s.setChosen(id as typeof s.chosen)} />
       </Card>
 
@@ -38,15 +38,12 @@ export function DecisionRoom({ s }: { s: Scenario }) {
             </motion.div>
           )}
         </AnimatePresence>
-        <div className="mt-auto border-t px-5 py-3">
-          {locked && s.approved.some(a => a.option.id === chosen.id) ? (
+        {/* the one approve button lives in the page header */}
+        {locked && s.approved.some(a => a.option.id === chosen.id) && (
+          <div className="mt-auto border-t px-5 py-3">
             <p className="flex items-center gap-2 py-1.5 text-[14px] text-ok"><CheckCircle2 size={15} />Approved by you. The result is on the Outcome tab.</p>
-          ) : (<>
-            <Button variant="primary" className="w-full" disabled={locked} onClick={() => s.act('approve-request')}>
-              <ShieldCheck />Review and approve
-            </Button>
-          </>)}
-        </div>
+          </div>
+        )}
       </Card>
     </div>
   )
@@ -68,11 +65,13 @@ export function ApprovalSheet({ s }: { s: Scenario }) {
   const noop = o.id === 'wait'
   const [plan, setPlan] = useState(false)
   const [rationale, setRationale] = useState('')
-  const [reviewed, setReviewed] = useState(false)
+  const [ack, setAck] = useState(false)
   const [notify, setNotify] = useState(true)
-  const ready = reviewed && (!overriding || rationale.trim().length >= 8)
+  const confirmed = noop || ack
+  const needsReason = overriding && rationale.trim().length < 8
+  const ready = confirmed && !needsReason
 
-  useEffect(() => { if (s.approvalOpen) { setRationale(''); setReviewed(false); setPlan(false) } }, [s.approvalOpen])
+  useEffect(() => { if (s.approvalOpen) { setRationale(''); setAck(false); setPlan(false) } }, [s.approvalOpen])
 
   const steps = o.id === 'retrain' ? ['Create a retraining job with the new merchant codes', 'Schedule validation and a side-by-side test']
     : o.id === 'wait' ? ['Record the decision. Nothing changes in production.']
@@ -91,16 +90,16 @@ export function ApprovalSheet({ s }: { s: Scenario }) {
             {noop ? <>
               <Stat k="Precision" v="83.0%" sub="Stays at today’s level" />
               <Stat k="Fraud caught" v={`${BASE_RECALL}%`} sub="Unchanged" />
-              <Stat k="Risk" v="High" sub="~1,900 false flags a day continue" />
+              <Stat k="Risk" v="High" sub="1,900 false flags a day" />
             </> : <>
-              <Stat k="Expected precision" v={`≈${o.precision.toFixed(1)}%`} sub="Today 83.0%" good />
-              <Stat k="Expected fraud caught" v={`≈${o.recall.toFixed(1)}%`} sub={`Usually ${BASE_RECALL}%`} />
+              <Stat k="Precision" v={`≈${o.precision.toFixed(1)}%`} sub="Today 83.0%" good />
+              <Stat k="Fraud caught" v={`≈${o.recall.toFixed(1)}%`} sub={`Usually ${BASE_RECALL}%`} />
               <Stat k="Time to apply" v={o.time.replace('About ', '')} sub={`${o.risk} risk`} />
             </>}
           </div>
 
           {noop
-            ? <p className="text-[14px] leading-relaxed text-ink2">Nothing changes in production. The assistant keeps watching and alerts you if precision falls below 82%.</p>
+            ? <p className="text-[14px] leading-relaxed text-ink2">Nothing changes in production. Terra keeps watching and alerts you if precision falls below 82%.</p>
             : <>
               <dl className="grid grid-cols-[96px_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-[14px]">
                 <dt className="text-muted-foreground">Scope</dt><dd className="text-foreground">{o.scope}</dd>
@@ -132,12 +131,23 @@ export function ApprovalSheet({ s }: { s: Scenario }) {
             <label className="flex cursor-pointer items-center gap-2.5 text-[14px] text-ink2">
               <Checkbox checked={notify} onCheckedChange={v => setNotify(v === true)} />{noop ? 'Tell Fraud Operations in #fraud-ops about this decision' : 'Tell Fraud Operations in #fraud-ops when it’s done'}
             </label>
-            <label className="flex cursor-pointer items-center gap-2.5 text-[14px] text-ink2">
-              <Checkbox checked={reviewed} onCheckedChange={v => setReviewed(v === true)} />{noop ? 'I’ve reviewed the evidence' : 'I’ve reviewed the evidence and the rollback plan'}
-            </label>
           </section>
+
+          {!noop && (
+            <label className={cx('flex cursor-pointer items-start gap-3 rounded-lg border p-4 transition-colors',
+              ack ? 'border-primary/40 bg-primary/5' : 'border-warn/40 bg-warn-soft')}>
+              <Checkbox checked={ack} onCheckedChange={v => setAck(v === true)} className="mt-0.5 size-[18px] bg-background" />
+              <span>
+                <span className="flex items-center gap-1.5 text-[14px] font-medium text-foreground">
+                  {!ack && <AlertTriangle size={15} className="text-warn" />}This changes production
+                </span>
+                <span className="mt-0.5 block text-[14px] leading-relaxed text-ink2">I’ve reviewed the evidence and approve this change.</span>
+              </span>
+            </label>
+          )}
         </div>
-        <DialogFooter className="border-t px-6 py-4">
+        <DialogFooter className="items-center border-t px-6 py-4">
+          {!ready && <span className="mr-auto text-[13px] text-muted-foreground">{needsReason ? 'Add a reason to continue' : 'Tick the box above to approve'}</span>}
           <Button onClick={() => s.act('approve-cancel')}>Cancel</Button>
           <Button variant="primary" disabled={!ready} onClick={() => s.act('approve', rationale.trim())}>{o.id === 'wait' ? 'Confirm' : 'Approve'}</Button>
         </DialogFooter>
@@ -148,10 +158,10 @@ export function ApprovalSheet({ s }: { s: Scenario }) {
 
 function Stat({ k, v, sub, good }: { k: string; v: string; sub: string; good?: boolean }) {
   return (
-    <div className="px-4 py-3">
-      <div className="text-[13px] text-muted-foreground">{k}</div>
+    <div className="min-w-0 px-4 py-3">
+      <div className="truncate text-[13px] text-muted-foreground">{k}</div>
       <div className={cx('mt-0.5 text-[18px] font-semibold tabular-nums', good ? 'text-ok' : 'text-foreground')}>{v}</div>
-      <div className="text-[13px] text-muted-foreground">{sub}</div>
+      <div className="truncate text-[13px] text-muted-foreground">{sub}</div>
     </div>
   )
 }

@@ -11,14 +11,18 @@ import type { CauseStatus, SourceId } from './data'
 export const cx = cn
 
 export type Tone = 'neutral' | 'agent' | 'human' | 'ok' | 'bad' | 'warn' | 'info'
-// Soft status tag, as in Teradata's product UI: tinted fill, coloured text, small corner radius.
-const tagCls: Record<Tone, string> = {
-  neutral: 'bg-muted text-ink2', agent: 'bg-agent-soft text-agent', human: 'bg-warn-soft text-warn', ok: 'bg-ok-soft text-ok',
-  bad: 'bg-bad-soft text-bad', warn: 'bg-warn-soft text-warn', info: 'bg-info-soft text-info',
+// Quiet status tag: no fill, a neutral outline; the dot and label carry the status colour, so tags inform without shouting.
+const dotCls: Record<Tone, string | null> = {
+  neutral: null, agent: 'bg-agent-accent', human: 'bg-warn', ok: 'bg-ok', bad: 'bg-bad', warn: 'bg-warn', info: 'bg-info',
+}
+const textCls: Record<Tone, string> = {
+  neutral: 'text-ink2', agent: 'text-ink2', human: 'text-warn', ok: 'text-ok', bad: 'text-bad', warn: 'text-warn', info: 'text-info',
 }
 export function Pill({ tone = 'neutral', children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
+  const dot = dotCls[tone]
   return (
-    <Badge variant="outline" className={cn('h-6 gap-1 rounded-sm border-transparent px-2 text-[12.5px] font-medium [&>svg]:size-3', tagCls[tone], className)}>
+    <Badge variant="outline" className={cn('h-6 gap-1.5 rounded-sm border-border bg-background px-2 text-[12.5px] font-medium [&>svg]:size-3', textCls[tone], className)}>
+      {dot && <span aria-hidden className={cn('size-1.5 shrink-0 rounded-full', dot)} />}
       {children}
     </Badge>
   )
@@ -96,18 +100,33 @@ export function useWidth<T extends HTMLElement>() {
   return [ref, w] as const
 }
 
-// The assistant's mark: a simple lens (it looks into things) on the gradient orb. A rotating halo shows it is working.
+// Terra's mark: the Teradata "t." in ink. Now and then (constantly while Terra works) the dot pops into a
+// violet AI sparkle, swings round the t along the other diagonal, and settles back as an ink dot.
+const T_PATH = 'M5.2 2.5h4.1v4.6h5v3.7h-5v5.4c0 .8.4 1.2 1.2 1.2h3.6v3.6H9.3c-2.7 0-4.1-1.4-4.1-4.1z'
+const T_DOT = 'M18.70 16.70C19.91 16.70 20.90 17.69 20.90 18.90C20.90 20.11 19.91 21.10 18.70 21.10C17.49 21.10 16.50 20.11 16.50 18.90C16.50 17.69 17.49 16.70 18.70 16.70Z'
+const T_STAR = 'M18.70 15.50C19.18 18.42 19.18 18.42 22.10 18.90C19.18 19.38 19.18 19.38 18.70 22.30C18.22 19.38 18.22 19.38 15.30 18.90C18.22 18.42 18.22 18.42 18.70 15.50Z'
+const ORBIT_X = [0, 0.0, 3.19, 5.11, 5.54, 4.41, 1.88, -1.76, -6.07, -10.53, -14.6, -17.79, -19.71, -20.14, -19.01, -16.48, -12.84, -8.53, -4.07, 0.0, 0]
+const ORBIT_Y = [0, 0.0, -4.07, -8.53, -12.84, -16.48, -19.01, -20.14, -19.71, -17.79, -14.6, -10.53, -6.07, -1.76, 1.88, 4.41, 5.54, 5.11, 3.19, 0.0, 0]
+const ORBIT_T = [0, 0.16, 0.198, 0.236, 0.273, 0.311, 0.349, 0.387, 0.424, 0.462, 0.5, 0.538, 0.576, 0.613, 0.651, 0.689, 0.727, 0.764, 0.802, 0.84, 1]
+const ORBIT_S = [1, 1.5, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.5, 1]
+const ORBIT_D = ORBIT_T.map((_, i) => (i === 0 || i === ORBIT_T.length - 1 ? T_DOT : T_STAR))
+const ON = ORBIT_T.map((_, i) => (i === 0 || i === ORBIT_T.length - 1 ? 0 : 1))
+const OFF = ON.map(v => 1 - v)
 export function AgentMark({ size = 22, active = false, className }: { size?: number; active?: boolean; className?: string }) {
+  const still = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const loop = { duration: active ? 2.2 : 2.6, ease: 'easeInOut' as const, times: ORBIT_T, repeat: Infinity, repeatDelay: active ? 0.25 : 6 }
   return (
-    <span className={cn('relative inline-grid shrink-0 place-items-center', className)} style={{ width: size, height: size }}>
-      {active && <span className="agent-halo" aria-hidden />}
-      <span className="agent-gradient relative grid h-full w-full place-items-center rounded-full ring-2 ring-card" data-busy={active}>
-        <svg width={size * 0.52} height={size * 0.52} viewBox="0 0 24 24" fill="none" aria-hidden>
-          <circle cx="12" cy="12" r="6.5" stroke="white" strokeWidth="2.4" />
-          <circle className="agent-pupil" cx="12" cy="12" r="2.4" fill="white" />
-        </svg>
-      </span>
-    </span>
+    <svg viewBox="0 0 24 24" width={size} height={size} className={cn('shrink-0 overflow-visible text-foreground', className)} aria-hidden fill="currentColor">
+      <path d={T_PATH} />
+      {still ? <path d={T_DOT} /> : (
+        <motion.g key={active ? 'busy' : 'idle'} style={{ transformBox: 'fill-box', transformOrigin: '50% 50%' }}
+          initial={{ x: 0, y: 0, rotate: 0, scale: 1 }}
+          animate={{ x: ORBIT_X, y: ORBIT_Y, rotate: ORBIT_T.map(t => t * 540), scale: ORBIT_S }} transition={loop}>
+          <motion.path initial={{ d: T_DOT }} animate={{ d: ORBIT_D, opacity: OFF }} transition={loop} />
+          <motion.path fill="var(--agent-accent)" initial={{ d: T_DOT, opacity: 0 }} animate={{ d: ORBIT_D, opacity: ON }} transition={loop} />
+        </motion.g>
+      )}
+    </svg>
   )
 }
 
@@ -126,5 +145,13 @@ export function Expand({ open, children, className }: { open: boolean; children:
     <AnimatePresence initial={false}>
       {open && <motion.div {...EXPAND} className={cn('overflow-hidden', className)}>{children}</motion.div>}
     </AnimatePresence>
+  )
+}
+
+// The monitoring platform's mark: a plain "M" tile.
+export function PlatformMark({ size = 32, className }: { size?: number; className?: string }) {
+  return (
+    <span className={cn('grid shrink-0 place-items-center rounded-md bg-foreground font-bold text-background', className)}
+      style={{ width: size, height: size, fontSize: size * 0.44 }} aria-hidden>M</span>
   )
 }
