@@ -4,7 +4,7 @@ import type { MsgCard, Scenario } from '../engine'
 import { Expand, SOURCE_LABEL, SourceIcon, cx } from '../ui'
 import { FnChip, QueryBlock } from './Query'
 
-// Data Terra shows inside the conversation, so Maya never has to leave the chat to see it.
+// Data Tera shows inside the conversation, so Maya never has to leave the chat to see it.
 export function ChatCard({ card, s }: { card: MsgCard; s: Scenario }) {
   const shell = 'overflow-hidden rounded-lg bg-card ring-1 ring-border'
   if (card.kind === 'trend') return <div className={shell}><Trend /></div>
@@ -26,7 +26,7 @@ function EvidenceLine({ e, file }: { e: Evidence; file: string }) {
   const [open, setOpen] = useState(false)
   return (
     <li className="px-3 py-2">
-      <div className="flex items-center gap-1.5 text-[12px] text-muted-foreground"><SourceIcon id={e.source} size={11} />{SOURCE_LABEL[e.source]}</div>
+      <div className="flex items-center gap-1.5 text-[12px] text-muted-foreground"><SourceIcon id={e.source} size={13} />{SOURCE_LABEL[e.source]}</div>
       <p className="mt-0.5 text-[13.5px] leading-snug text-foreground">{e.finding}</p>
       {e.q && (
         <div className="mt-1 flex items-center gap-2.5">

@@ -5,11 +5,11 @@ import { stageLabel, type Scenario } from '../engine'
 import { AgentMark, Button, Card, CardHeader, Pill, cx, type Tone } from '../ui'
 
 // ------------------------------------------------------------------ home: where Maya lands after signing in
-// Alerts come first, ranked by how much they need her. Terra has already started on the
+// Alerts come first, ranked by how much they need her. Tera has already started on the
 // one that matters, so the row says what it is doing, not just that something is wrong.
 type Watch = { model: string; title: string; detail: string; tone: Tone; level: string }
 const WATCHING: Watch[] = [
-  { model: 'credit-limit-v2', title: 'Responses a little slower since 07:00', detail: 'Still under the alert level. Terra is keeping an eye on it.', tone: 'warn', level: 'Low' },
+  { model: 'credit-limit-v2', title: 'Responses a little slower since 07:00', detail: 'Still under the alert level. Tera is keeping an eye on it.', tone: 'warn', level: 'Low' },
   { model: 'churn-v7', title: 'Labels arriving late from one vendor', detail: 'Precision will look lower until they arrive. No action needed yet.', tone: 'info', level: 'Info' },
 ]
 
@@ -97,8 +97,8 @@ export function HomePage({ s, onOpen, onPreview, onAllIncidents, onPage }: { s: 
             </div>
             <div className="flex shrink-0 items-center justify-between gap-5 border-t pt-4 @3xl:justify-end @3xl:border-t-0 @3xl:border-l @3xl:pt-0 @3xl:pl-6">
               <span className="flex items-center gap-2.5">
-                <AgentMark size={26} />
-                <span className="leading-tight"><span className="block text-[12.5px] text-muted-foreground">Terra</span><span className="block text-[14px] font-medium text-foreground">{stageLabel(s)}</span></span>
+                <AgentMark size={26} live />
+                <span className="leading-tight"><span className="block text-[12.5px] text-muted-foreground">Tera</span><span className="block text-[14px] font-medium text-foreground">{stageLabel(s)}</span></span>
               </span>
               <span className="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-4 text-[14px] font-medium text-primary-foreground shadow-xs transition group-hover:bg-primary/90">Open incident<ChevronRight size={14} className="transition group-hover:translate-x-0.5" /></span>
             </div>
@@ -138,7 +138,7 @@ export function HomePage({ s, onOpen, onPreview, onAllIncidents, onPage }: { s: 
         <div className="grid grid-cols-1 gap-4 @3xl:grid-cols-3">
           <Resource icon={<Boxes size={20} />} label="Models" value="5" desc="Scoring live traffic in this workspace." tag={open && <Pill tone="bad">1 affected</Pill>} primary={['View models', () => onPage('models')]} />
           <Resource icon={<Gauge size={20} />} label="Checks" value="8" desc="Scheduled checks that run inside Teradata." tag={failing > 0 ? <Pill tone="bad">{failing} failing</Pill> : <Pill tone="ok">All passing</Pill>} primary={['View checks', () => onPage('monitoring')]} />
-          <Resource icon={<Bell size={20} />} label="Open incidents" value={open ? '1' : '0'} desc={open ? 'Terra is investigating with you.' : 'The last incident is resolved.'} tag={open && <Pill tone="bad">High impact</Pill>} primary={['View incidents', () => onPage('incidents')]} />
+          <Resource icon={<Bell size={20} />} label="Open incidents" value={open ? '1' : '0'} desc={open ? 'Tera is investigating with you.' : 'The last incident is resolved.'} tag={open && <Pill tone="bad">High impact</Pill>} primary={['View incidents', () => onPage('incidents')]} />
         </div>
       </section>
 

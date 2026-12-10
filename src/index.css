@@ -213,7 +213,7 @@
   color: transparent;
 }
 
-/* Terra surfaces: no stroke, a soft blue/violet glow that slowly travels around the card */
+/* Tera surfaces: no stroke, a soft blue/violet glow that slowly travels around the card */
 .agent-border { position: relative; border-color: transparent !important; animation: agent-orbit 8s linear infinite; }
 @keyframes agent-orbit {
   0%, 100% { box-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground) 5%, transparent), 0 -10px 28px -14px color-mix(in oklch, var(--primary) 30%, transparent), 0 10px 28px -14px color-mix(in oklch, var(--agent-accent) 32%, transparent); }

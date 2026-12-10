@@ -19,7 +19,7 @@ export function Execution({ s }: { s: Scenario }) {
         <ol className="space-y-1 px-5 pb-5">
           {s.exec.map((st, i) => (
             <li key={i} className="flex items-start gap-3 py-1.5 text-[14px]">
-              {st.state === 'done' ? <CheckCircle2 size={15} className="mt-0.5 text-ok" /> : st.state === 'running' ? <Loader2 size={15} className="mt-0.5 animate-spin text-agent" /> : <Circle size={15} className="mt-0.5 text-faint" />}
+              {st.state === 'done' ? <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-ok" /> : st.state === 'running' ? <Loader2 size={15} className="mt-0.5 shrink-0 animate-spin text-agent" /> : <Circle size={15} className="mt-0.5 shrink-0 text-faint" />}
               <span className={cx(st.state === 'pending' ? 'text-muted-foreground' : 'text-foreground')}>{st.label}</span>
             </li>
           ))}
@@ -31,7 +31,7 @@ export function Execution({ s }: { s: Scenario }) {
         <RecoveryArea points={s.recovery} target={target} bad={s.stage === 'reopened'} />
         {s.stage === 'reopened' && (
           <div className="mx-5 mb-5 flex flex-wrap items-center justify-between gap-3 rounded-md bg-bad-soft px-4 py-3">
-            <p className="text-[14px] leading-relaxed text-foreground">Precision stayed at <b className="text-bad">84.2%</b>. Terra estimated 90.1%, so its diagnosis was incomplete.</p>
+            <p className="text-[14px] leading-relaxed text-foreground">Precision stayed at <b className="text-bad">84.2%</b>. Tera estimated 90.1%, so its diagnosis was incomplete.</p>
             <Button variant="secondary" size="sm" onClick={() => s.act('reinvestigate')}><RotateCcw />Re-open</Button>
           </div>
         )}
@@ -53,7 +53,7 @@ export function Resolution({ s, tz }: { s: Scenario; tz: TZ }) {
     s.approved.length > 1 ? `${s.approved.length} approvals` : s.approved.length ? 'approved' : null,
   ].filter(Boolean) as string[]
   const decisionCount = (s.flags.challenged ? 1 : 0) + s.flags.disputed.length + (s.flags.context ? 1 : 0) + s.approved.length
-  const closed = last?.option.id === 'wait' || last?.option.id === 'retrain'
+  const closed = last?.option.id === 'wait' || last?.option.id === 'retrain' || last?.option.id === 'accept'
 
   return (
     <div className="space-y-4">
@@ -61,8 +61,8 @@ export function Resolution({ s, tz }: { s: Scenario; tz: TZ }) {
         <div className="px-5 py-5">
           <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
             <div className="min-w-0">
-              <div className="flex items-center gap-2 text-[13.5px] font-medium text-ok"><CheckCircle2 size={15} />{closed ? 'Closed' : 'Resolved'}</div>
-              <h2 className="mt-1.5 text-[20px] font-semibold tracking-tight">{closed ? 'Closed without an immediate fix' : <>Precision is back to <span className="text-ok tabular-nums">{final.toFixed(1)}%</span><span className="text-muted-foreground font-normal"> from 83.0%</span></>}</h2>
+              <div className="flex items-center gap-2 text-[13.5px] font-medium text-ok"><CheckCircle2 size={15} className="shrink-0" />{closed ? 'Closed' : 'Resolved'}</div>
+              <h2 className="mt-1.5 text-[20px] font-semibold tracking-tight">{last?.option.id === 'accept' ? 'Closed as expected: the drop was planned' : closed ? 'Closed without an immediate fix' : <>Precision is back to <span className="text-ok tabular-nums">{final.toFixed(1)}%</span><span className="text-muted-foreground font-normal"> from 83.0%</span></>}</h2>
               <p className="mt-1 max-w-[72ch] text-[15px] text-ink2"><span className="font-medium text-foreground">Cause: {cause.title.toLowerCase()}.</span> {cause.summary}</p>
             </div>
             <Button onClick={() => setReport(true)} className="border-transparent bg-muted text-primary shadow-none hover:bg-muted/70 hover:text-primary [&_svg]:text-muted-foreground"><FileText />Incident report</Button>
@@ -78,14 +78,22 @@ export function Resolution({ s, tz }: { s: Scenario; tz: TZ }) {
 
       <div className="grid grid-cols-1 gap-4 @4xl:grid-cols-2">
         <Card>
-          <CardHeader icon={<ListChecks size={15} />} title="Suggested follow-ups" subtitle="Drafted by Terra. Nothing is created until you accept it." />
+          <CardHeader icon={<ListChecks size={15} />} title="Suggested follow-ups" subtitle="Drafted by Tera. Nothing is created until you accept it." />
+          {last?.option.id === 'accept' ? (
+            <ul className="divide-y px-5 pb-3">
+              <FollowUp who="You" what="Turn this alert back on when v4.3 ships on Wednesday" tag="Scheduled" />
+              <FollowUp who="Data Engineering" what="Link planned changes to the pipeline log, so alerts point to them" tag="Ticket draft" />
+              <FollowUp who="Platform admin" what="Connect the change calendar so Tera sees planned changes up front" tag="Needs admin approval" />
+            </ul>
+          ) : <>
           <ScheduledCheck s={s} />
           <ul className="divide-y px-5 pb-3">
             <FollowUp who="Data Engineering" what="Fix the merchant code mapping for the new list (14,203 codes)" tag="Ticket draft" />
             <FollowUp who="You" what="Retrain the fraud model on the new merchant categories" tag="Scheduled" />
             {s.flags.round === 2 && <FollowUp who="MLOps" what="Track server threshold settings in the model registry" tag="Ticket draft" />}
-            <FollowUp who="Platform admin" what="Connect the business calendar so Terra can see promotions" tag="Needs admin approval" />
+            <FollowUp who="Platform admin" what="Connect the business calendar so Tera can see promotions" tag="Needs admin approval" />
           </ul>
+          </>}
         </Card>
         <Card>
           <CardHeader icon={<ScrollText size={15} />} title="Decision record" subtitle="What was approved, by whom, and how it turned out" />
@@ -108,7 +116,7 @@ export function Resolution({ s, tz }: { s: Scenario; tz: TZ }) {
                 </li>
               )
             })}
-            {s.flags.challenged && <li className="py-2.5 text-[13.5px] text-muted-foreground">You questioned the server upgrade. Terra checked again, and the check is on record.</li>}
+            {s.flags.challenged && <li className="py-2.5 text-[13.5px] text-muted-foreground">You questioned the server upgrade. Tera checked again, and the check is on record.</li>}
           </ul>
         </Card>
       </div>
@@ -132,7 +140,7 @@ function Big({ icon, k, v, sub }: { icon: React.ReactNode; k: string; v: string;
     </Card>
   )
 }
-// Terra offers to keep watching for this exact failure. Nothing is created until Maya approves.
+// Tera offers to keep watching for this exact failure. Nothing is created until Maya approves.
 function ScheduledCheck({ s }: { s: Scenario }) {
   const [sql, setSql] = useState(false)
   const done = s.flags.scheduled
@@ -140,7 +148,7 @@ function ScheduledCheck({ s }: { s: Scenario }) {
     <div className="mx-5 mb-1 rounded-lg bg-muted/70 p-3.5">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1 basis-56">
-          <div className="flex items-center gap-2 text-[14px] font-medium text-foreground"><CalendarClock size={14} className="text-agent" />Make this check repeatable</div>
+          <div className="flex items-center gap-2 text-[14px] font-medium text-foreground"><CalendarClock size={14} className="shrink-0 text-agent" />Make this check repeatable</div>
           <p className="mt-1 text-[13.5px] leading-relaxed text-ink2">Alert you if more than 5% of merchant categories go missing again. Runs every hour, inside Teradata.</p>
           <ul className="mt-2.5 space-y-1.5 text-[13.5px] text-ink2">
             {[['A reusable view', 'fraud.v_merchant_category_missing'], ['A procedure anyone can call', 'ops.check_merchant_category()'], ['An hourly schedule', 'alerts the model owner']].map(([k, v]) => (
@@ -187,7 +195,7 @@ export function AuditTable({ s, tz, compact }: { s: Scenario; tz: TZ; compact?: 
             <TableRow key={a.id}>
               <TableCell className="py-2 align-top font-mono text-[12.5px] text-muted-foreground">{fmt(clockDate(a.at), tz, false)}</TableCell>
               <TableCell className="py-2 align-top">
-                <span className={cx('text-xs font-medium', a.actor === 'Maya' ? 'text-warn' : a.actor === 'Agent' ? 'text-agent' : 'text-muted-foreground')}>{a.actor === 'Agent' ? 'Terra' : a.actor === 'Maya' ? 'You' : a.actor}</span>
+                <span className={cx('text-xs font-medium', a.actor === 'Maya' ? 'text-warn' : a.actor === 'Agent' ? 'text-agent' : 'text-muted-foreground')}>{a.actor === 'Agent' ? 'Tera' : a.actor === 'Maya' ? 'You' : a.actor}</span>
               </TableCell>
               <TableCell className="py-2 align-top">
                 <Pill tone={a.kind === 'write' ? 'ok' : a.kind === 'decision' ? 'warn' : 'neutral'}>{KIND_LABEL[a.kind]}</Pill>
@@ -210,7 +218,7 @@ export function AuditTable({ s, tz, compact }: { s: Scenario; tz: TZ; compact?: 
 // Every query behind the findings, in the order the evidence lists them, ready to re-run.
 function allQueries(s: Scenario) {
   const seen = new Set<string>()
-  const parts = ['-- INC-2041 · fraud-score-v4.2 · queries Terra ran (all read-only, inside Teradata)', '']
+  const parts = ['-- INC-2041 · fraud-score-v4.2 · queries Tera ran (all read-only, inside Teradata)', '']
   ;[...s.causes].sort((a, b) => b.confidence - a.confidence).forEach(c => c.evidence.forEach(e => {
     if (!e.q || seen.has(e.q.sql)) return
     seen.add(e.q.sql)
@@ -242,7 +250,7 @@ function Report({ open, onClose, s, tz }: { open: boolean; onClose: () => void; 
     `OUTCOME`,
     `Precision ${(s.recovery.at(-1) ?? 83).toFixed(1)}% after the change.`,
     ``,
-    `AUDIT ENTRIES: ${s.audit.length} · drafted by Terra, the investigation agent · reviewed by the owner`,
+    `AUDIT ENTRIES: ${s.audit.length} · drafted by Tera, the investigation agent · reviewed by the owner`,
   ].join('\n')
   const queries = allQueries(s)
   return (

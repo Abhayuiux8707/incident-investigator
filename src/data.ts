@@ -1,13 +1,14 @@
 // Simulated environment for the prototype. All values are invented and documented.
 
-export type Variant = 'standard' | 'low' | 'conflict' | 'partial' | 'wrong'
+export type Variant = 'standard' | 'low' | 'conflict' | 'partial' | 'wrong' | 'intended'
 
 export const VARIANTS: { id: Variant; label: string; hint: string }[] = [
   { id: 'standard', label: 'High confidence', hint: 'Main path. The evidence points to one cause.' },
-  { id: 'low', label: 'Low confidence', hint: 'Pipeline logs don’t respond, so Terra can’t confirm.' },
+  { id: 'low', label: 'Low confidence', hint: 'Pipeline logs don’t respond, so Tera can’t confirm.' },
   { id: 'conflict', label: 'Conflicting evidence', hint: 'Two causes look equally likely.' },
   { id: 'partial', label: 'Partial access', hint: 'No access to the server change log.' },
-  { id: 'wrong', label: 'Wrong diagnosis', hint: 'The first fix doesn’t work. Terra corrects itself.' },
+  { id: 'wrong', label: 'Wrong diagnosis', hint: 'The first fix doesn’t work. Tera corrects itself.' },
+  { id: 'intended', label: 'Expected change', hint: 'The drop was planned. Tera says so and suggests no fix.' },
 ]
 
 export type SourceId = 'monitoring' | 'featureStore' | 'pipelineLogs' | 'registry' | 'infraLog'
@@ -108,7 +109,7 @@ export type Evidence = {
 // Every check runs inside Teradata (in-database functions or SQL). Nothing is extracted.
 // stats: what the query touched. Every query returns a small summary; the rows never leave Teradata.
 export type Query = { fn: string; sql: string; stats?: { scanned: string; returned: string; secs: number } }
-// lookup: Terra read Teradata's guidelines before writing SQL, so it uses native functions.
+// lookup: Tera read Teradata's guidelines before writing SQL, so it uses native functions.
 export type SourceStep = { fn: string; what: string; ms: number; retried?: string; rows?: string; lookup?: boolean }
 
 // Plain-language meaning of each function, for people new to Teradata.
@@ -198,7 +199,7 @@ FROM ref.merchants
 WHERE joined_for_promo = 'Y' AND joined_at >= DATE '2026-12-04';`, stats: { scanned: '1.2M', returned: '1', secs: 0.3 } },
 } satisfies Record<string, Query>
 
-// The follow-up Terra drafts: turn this investigation's key check into a standing one.
+// The follow-up Tera drafts: turn this investigation's key check into a standing one.
 export const SCHEDULED_CHECK: Query = { fn: 'SQL', sql: `-- 1. A reusable view: share of merchant categories missing in the last hour
 REPLACE VIEW fraud.v_merchant_category_missing AS
 SELECT CAST(SUM(CASE WHEN merchant_category IS NULL THEN 1 ELSE 0 END) AS FLOAT)
@@ -347,6 +348,25 @@ export function causesFor(variantIn: Variant, f: CauseFlags): Cause[] {
     ]
   }
 
+  if (variant === 'intended' && phase === 'initial') {
+    return [
+      { ...mk('pipeline', 'supported', 88, 'The 02:00 update moved merchant data to the new taxonomy on purpose. Retired codes show as missing until model v4.3, trained on the new taxonomy, ships on Wednesday. Fraud Ops approved this dip in change CHG-3318.',
+        [{ ...E.pipeDeploy, finding: 'Update v3.9 went live Sat 02:00 as planned in change CHG-3318', detail: { kind: 'log', lines: [
+            '2026-12-04T20:30:02Z INFO  deploy merchant_features_daily v3.9 (taxonomy=mcc-v5) · change CHG-3318',
+            '2026-12-04T20:41:17Z INFO  14,203 legacy merchant codes retired → UNKNOWN (planned, see CHG-3318)',
+          ] } },
+         { source: 'pipelineLogs', finding: 'CHG-3318, approved by Fraud Ops on 2 Dec: precision expected to dip to about 83% until v4.3 ships Wed', direction: 'supports', weight: 0.9,
+           detail: { kind: 'text', lines: ['Change CHG-3318 · Merchant taxonomy migration (mcc-v5)', 'Approved: Fraud Operations, 2 Dec', 'Expected impact: precision 82–84% until fraud-score-v4.3 ships Wed 11 Dec', 'Floor: alert the owner if precision falls below 82%'] } },
+         E.psi],
+        'If precision falls below the 82% floor agreed in CHG-3318, or the dip lasts past Wednesday, this is no longer what was planned.'),
+        title: 'Planned merchant taxonomy migration (v3.9)' },
+      mk('promotion', 'unlikely', 6, 'Traffic rose 22%, but that doesn’t explain a drop this size.', [E.volume]),
+      mk('infra', 'unlikely', 3, 'Same night, but server speed and errors are normal.', [E.infraEvent, E.infraNominal]),
+      mk('label', 'ruled-out', 2, 'Fraud labels are arriving at the normal rate.', [E.labels]),
+      mk('model', 'ruled-out', 1, 'The model and threshold haven’t changed.', [E.registryNoChange]),
+    ]
+  }
+
   const infraNotChecked = variant === 'partial'
   return [
     mk('pipeline', 'supported', ctx ? 78 : 72, 'The update couldn’t recognise many new merchant codes, so 31% of transactions now have no merchant category. The model learned that a missing category often means fraud, so it flags these transactions.',
@@ -370,7 +390,7 @@ export function causesFor(variantIn: Variant, f: CauseFlags): Cause[] {
 }
 
 // ---------- remediation ----------
-export type OptionId = 'revert' | 'threshold' | 'retrain' | 'wait' | 'restoreThreshold'
+export type OptionId = 'revert' | 'threshold' | 'retrain' | 'wait' | 'restoreThreshold' | 'accept'
 export type RemediationOption = {
   id: OptionId
   title: string
@@ -403,6 +423,12 @@ export const OPTIONS: RemediationOption[] = [
     precision: 83.0, recall: 78.4, time: '—', risk: 'High', reversible: true,
     scope: 'None', rollback: '—', note: 'Fraud Operations keeps reviewing about 1,900 extra flags a day.' },
 ]
+export const ACCEPT_OPTION: RemediationOption = {
+  id: 'accept', title: 'Keep the planned change', action: 'Record the drop as expected (CHG-3318) and hold this alert until v4.3 ships on Wednesday',
+  precision: 83.0, recall: 78.4, time: 'Instant', risk: 'Low', reversible: true,
+  scope: 'This alert only. Nothing changes in production.',
+  rollback: 'Turn the alert back on (instant)', note: 'Fraud Ops keeps the extra reviews, as agreed, until Wednesday.',
+}
 export const RESTORE_OPTION: RemediationOption = {
   id: 'restoreThreshold', title: 'Remove the hidden threshold setting', action: 'Remove the threshold override from the scoring service settings and redeploy',
   precision: 90.4, recall: 78.0, time: 'About 6 min', risk: 'Low', reversible: true,
@@ -426,11 +452,11 @@ export type PastIncident = {
 }
 export const OTHER_INCIDENTS: PastIncident[] = [
   { id: 'i2', code: 'INC-1987', model: 'fraud-score-v4.2', title: 'Fraud catch rate slowly fell over 3 weeks', type: 'Gradual drift', state: 'Resolved', when: '18 Nov',
-    behaviour: 'No single change found, so confidence stayed low. Terra recommended retraining and showed the new fraud pattern it had spotted.',
+    behaviour: 'No single change found, so confidence stayed low. Tera recommended retraining and showed the new fraud pattern it had spotted.',
     metric: { k: 'Fraud caught', from: '78.6%', to: '74.9%', after: '78.9%' }, duration: '6 days', approvedBy: 'Maya',
     steps: [
       { t: 'Detected', at: 'Tue 12 Nov', text: 'Fraud caught had slipped 0.2 points a day for three weeks, then crossed the 75% alert level.' },
-      { t: 'Investigated', at: 'Tue 12 Nov', text: 'No pipeline, model or server change lined up with the decline. Confidence stayed low (41%), and Terra said so.' },
+      { t: 'Investigated', at: 'Tue 12 Nov', text: 'No pipeline, model or server change lined up with the decline. Confidence stayed low (41%), and Tera said so.' },
       { t: 'Decided', at: 'Wed 13 Nov', text: 'Maya approved retraining on the last 60 days, including a new pattern: small test payments before a large one.' },
       { t: 'Resolved', at: 'Mon 18 Nov', text: 'The retrained model caught 78.9% of fraud in a week of shadow scoring, then replaced v4.1.' },
     ],
@@ -442,7 +468,7 @@ export const OTHER_INCIDENTS: PastIncident[] = [
     ],
     decision: 'Retrain on the last 60 days (approved by Maya).', outcome: 'Fraud caught back to 78.9%.', followUp: 'Added a monthly check for new spending patterns.' },
   { id: 'i3', code: 'INC-1952', model: 'credit-limit-v2', title: 'Slow responses, default values used', type: 'Infrastructure', state: 'Resolved', when: '09 Nov',
-    behaviour: 'Feature store timeouts meant the model fell back to default values. Terra correctly identified infrastructure as the cause.',
+    behaviour: 'Feature store timeouts meant the model fell back to default values. Tera correctly identified infrastructure as the cause.',
     metric: { k: 'Response time', from: '96 ms', to: '410 ms', after: '101 ms' }, duration: '3 hours', approvedBy: 'Arjun (MLOps)',
     steps: [
       { t: 'Detected', at: 'Sat 09 Nov, 10:12', text: 'Response time jumped above 150 ms and suggested limits became unusually flat.' },
@@ -458,7 +484,7 @@ export const OTHER_INCIDENTS: PastIncident[] = [
     ],
     decision: 'Move the cache back to the previous cluster (approved by Arjun, MLOps).', outcome: 'Response time back to 101 ms, no defaults used.', followUp: 'Alert when more than 1% of lookups use default values.' },
   { id: 'i4', code: 'INC-1931', model: 'churn-v7', title: 'Precision looked like it dropped', type: 'Late labels', state: 'Closed · no action', when: '02 Nov',
-    behaviour: 'A vendor outage delayed the labels. Terra recommended waiting, and the metric recovered on its own.',
+    behaviour: 'A vendor outage delayed the labels. Tera recommended waiting, and the metric recovered on its own.',
     metric: { k: 'Precision', from: '75.8%', to: '61.2%', after: '75.4%' }, duration: '4 days', approvedBy: 'Maya',
     steps: [
       { t: 'Detected', at: 'Tue 29 Oct', text: 'Precision appeared to fall by 14 points overnight.' },

@@ -9,7 +9,7 @@ export function PastIncidentPage({ id, onBack }: { id: string; onBack: () => voi
   const facts = [
     { k: i.metric.k, v: `${i.metric.from} → ${i.metric.to}`, sub: `${i.metric.after} after the fix` },
     { k: 'Time to resolve', v: i.duration, sub: `Closed ${i.when}` },
-    { k: 'Terra’s confidence', v: `${i.confidence}%`, sub: i.confidence < 60 ? 'Said it wasn’t sure' : 'In the final cause' },
+    { k: 'Tera’s confidence', v: `${i.confidence}%`, sub: i.confidence < 60 ? 'Said it wasn’t sure' : 'In the final cause' },
     { k: 'Approved by', v: i.approvedBy, sub: 'Nothing changed before this' },
   ]
   return (

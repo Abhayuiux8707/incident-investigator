@@ -17,7 +17,7 @@ function GmailLogo() {
 }
 type Msg = { id: string; from: string; subject: string; snippet: string; time: string; unread?: boolean; label?: string; alert?: boolean }
 const MSGS: Msg[] = [
-  { id: 'alert', from: 'Model monitoring', subject: 'INC-2041 · fraud-score-v4.2 precision dropped to 83.0%', snippet: 'High impact. Precision fell below 85% and is still falling short. Terra has started investigating…', time: '08:31', unread: true, label: 'fraud-alerts', alert: true },
+  { id: 'alert', from: 'Model monitoring', subject: 'INC-2041 · fraud-score-v4.2 precision dropped to 83.0%', snippet: 'High impact. Precision fell below 85% and is still falling short. Tera has started investigating…', time: '08:31', unread: true, label: 'fraud-alerts', alert: true },
   { id: 'ops', from: 'Priya Shah (Fraud Ops)', subject: 'False positives way up since the weekend', snippet: 'Our review queue is up almost 90% since Saturday. Is something wrong with the model?', time: '08:12', unread: true },
   { id: 'cal', from: 'Calendar', subject: 'Updated: Model review moved to 11:00', snippet: 'Model review · Mon 11:00–11:30 · Room 4B', time: '07:50' },
   { id: 'ravi', from: 'Ravi Menon', subject: 'Re: merchant_features_daily v3.9 rollout', snippet: 'Rolled out Saturday 02:00 with the new taxonomy provider. Shout if anything looks off.', time: 'Sat' },
@@ -50,26 +50,28 @@ export function MailScreen({ onOpenIncident }: { onOpenIncident: () => void }) {
   ]
 
   return (
-    <div className="flex h-svh flex-col bg-[#f6f8fc] text-foreground dark:bg-sidebar">
+    <div className="flex h-svh w-full flex-col overflow-hidden bg-[#f6f8fc] text-foreground dark:bg-sidebar">
       {/* top bar */}
-      <header className="flex h-16 shrink-0 items-center gap-2 px-3">
+      <header className="flex h-16 min-w-0 shrink-0 items-center gap-1 px-2 sm:gap-2 sm:px-3">
         <button className={iconBtn} aria-label="Main menu"><Menu className="size-5" /></button>
-        <div className="flex w-[204px] items-center gap-2.5 pl-1"><GmailLogo /><span className="text-[22px] text-ink2">Gmail</span></div>
-        <label className="flex h-12 max-w-[720px] flex-1 items-center gap-3 rounded-full bg-[#e9eef6] px-4 text-muted-foreground dark:bg-foreground/[0.06]">
-          <Search className="size-5" /><input className="w-full bg-transparent text-[15px] text-foreground outline-none placeholder:text-muted-foreground" placeholder="Search mail" aria-label="Search mail" />
-          <SlidersHorizontal className="size-5" aria-label="Show search options" />
+        <div className="flex shrink-0 items-center gap-2.5 pl-1 md:w-[204px]"><GmailLogo /><span className="hidden text-[22px] text-ink2 sm:inline">Gmail</span></div>
+        <label className="flex h-11 max-w-[720px] min-w-0 flex-1 items-center gap-3 rounded-full sm:h-12 bg-[#e9eef6] px-4 text-muted-foreground dark:bg-foreground/[0.06]">
+          <Search className="size-5" /><input className="w-full min-w-0 bg-transparent text-[15px] text-foreground outline-none placeholder:text-muted-foreground" placeholder="Search mail" aria-label="Search mail" />
+          <SlidersHorizontal className="hidden size-5 shrink-0 sm:block" aria-label="Show search options" />
         </label>
-        <div className="ml-auto flex items-center gap-1">
-          <button className={iconBtn} aria-label="Support"><CircleHelp className="size-5" /></button>
-          <button className={iconBtn} aria-label="Settings"><Settings className="size-5" /></button>
-          <button className={iconBtn} aria-label="Apps"><Grip className="size-5" /></button>
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          <span className="hidden items-center gap-1 lg:flex">
+            <button className={iconBtn} aria-label="Support"><CircleHelp className="size-5" /></button>
+            <button className={iconBtn} aria-label="Settings"><Settings className="size-5" /></button>
+            <button className={iconBtn} aria-label="Apps"><Grip className="size-5" /></button>
+          </span>
           <span className="ml-1 grid size-8 place-items-center rounded-full bg-primary text-[14px] font-medium text-primary-foreground" aria-label="Maya">M</span>
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 min-w-0 flex-1">
         {/* left rail */}
-        <nav aria-label="Mailboxes" className="hidden w-[256px] shrink-0 flex-col pr-4 md:flex">
+        <nav aria-label="Mailboxes" className="hidden w-[256px] shrink-0 flex-col overflow-y-auto pr-4 md:flex">
           <button className="mt-1 mb-4 ml-2 flex h-14 w-fit items-center gap-3 rounded-2xl bg-[#c2e7ff] pr-6 pl-4 text-[14px] font-medium text-[#001d35] transition-shadow hover:shadow-md dark:bg-primary/25 dark:text-foreground">
             <Pencil className="size-6" />Compose
           </button>
@@ -87,7 +89,7 @@ export function MailScreen({ onOpenIncident }: { onOpenIncident: () => void }) {
         </nav>
 
         {/* main */}
-        <main className="mr-4 mb-4 flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-background max-md:ml-4">
+        <main className="mx-2 mb-2 flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-background sm:mx-4 sm:mb-4 md:ml-0">
           {!msg ? (
             <>
               <div className="flex h-12 shrink-0 items-center gap-1 px-4 text-muted-foreground">
@@ -98,12 +100,12 @@ export function MailScreen({ onOpenIncident }: { onOpenIncident: () => void }) {
                 <button className={cx(iconBtn, 'opacity-40')} aria-label="Newer" disabled><ChevronLeft className="size-4" /></button>
                 <button className={cx(iconBtn, 'opacity-40')} aria-label="Older" disabled><ChevronRight className="size-4" /></button>
               </div>
-              <div role="tablist" aria-label="Inbox categories" className="flex h-14 shrink-0 border-b">
+              <div role="tablist" aria-label="Inbox categories" className="hidden h-14 shrink-0 border-b md:flex">
                 {tabs.map(t => (
                   <button key={t.label} role="tab" aria-selected={!!t.on}
-                    className={cx('relative flex w-[250px] items-center gap-4 px-4 text-[14px]', t.on ? 'font-medium text-[#0b57d0] dark:text-primary' : 'text-ink2 hover:bg-foreground/5')}>
-                    <t.icon className="size-5" />{t.label}
-                    {t.chip && <span className={cx('rounded-full px-1.5 text-[11px] font-medium text-white', t.tone)}>{t.chip}</span>}
+                    className={cx('relative flex max-w-[250px] min-w-0 flex-1 items-center gap-4 px-4 text-[14px]', t.on ? 'font-medium text-[#0b57d0] dark:text-primary' : 'text-ink2 hover:bg-foreground/5')}>
+                    <t.icon className="size-5 shrink-0" /><span className="truncate">{t.label}</span>
+                    {t.chip && <span className={cx('hidden shrink-0 rounded-full px-1.5 text-[11px] font-medium text-white xl:inline', t.tone)}>{t.chip}</span>}
                     {t.on && <span className="absolute inset-x-2 bottom-0 h-[3px] rounded-t-full bg-[#0b57d0] dark:bg-primary" />}
                   </button>
                 ))}
@@ -113,18 +115,23 @@ export function MailScreen({ onOpenIncident }: { onOpenIncident: () => void }) {
                   const isUnread = m.unread && !read.includes(m.id)
                   return (
                     <li key={m.id}>
-                      <button onClick={() => openMsg(m.id)}
-                        className={cx('group relative flex h-10 w-full items-center gap-3 border-b border-[#eceff1] pr-4 pl-3 text-left text-[14px] hover:z-10 hover:shadow-[inset_1px_0_0_#dadce0,inset_-1px_0_0_#dadce0,0_1px_2px_0_rgb(60_64_67/0.3),0_1px_3px_1px_rgb(60_64_67/0.15)] dark:border-border',
+                      <button onClick={() => openMsg(m.id)} data-tour={m.alert ? 'mail-alert' : undefined}
+                        className={cx('group relative flex w-full items-start gap-3 border-b border-[#eceff1] px-4 py-2.5 text-left text-[14px] hover:z-10 hover:shadow-[inset_1px_0_0_#dadce0,inset_-1px_0_0_#dadce0,0_1px_2px_0_rgb(60_64_67/0.3),0_1px_3px_1px_rgb(60_64_67/0.15)] md:h-10 md:items-center md:py-0 md:pr-4 md:pl-3 dark:border-border',
                           isUnread ? 'bg-background' : 'bg-[#f2f6fc] dark:bg-muted/40')}>
-                        <span className="size-4 shrink-0 rounded-[3px] border-2 border-muted-foreground/50" aria-hidden />
-                        <Star className="size-[18px] shrink-0 text-muted-foreground/60" />
-                        <span className={cx('w-[180px] shrink-0 truncate', isUnread ? 'font-bold text-foreground' : 'text-ink2')}>{m.from}</span>
-                        <span className="flex min-w-0 flex-1 items-center gap-1.5 truncate">
-                          {m.label && <span className="shrink-0 rounded bg-[#dde3ea] px-1.5 text-[12px] text-ink2 dark:bg-muted">{m.label}</span>}
-                          <span className={cx('max-w-[75%] shrink-0 truncate', isUnread ? 'font-bold text-foreground' : 'text-ink2')}>{m.subject}</span>
-                          <span className="min-w-0 truncate text-muted-foreground">- {m.snippet}</span>
+                        <span className="hidden size-4 shrink-0 rounded-[3px] border-2 border-muted-foreground/50 md:block" aria-hidden />
+                        <Star className="hidden size-[18px] shrink-0 text-muted-foreground/60 md:block" />
+                        <span className="min-w-0 flex-1 md:flex md:items-center md:gap-3">
+                          <span className="flex items-baseline justify-between gap-3 md:w-[180px] md:shrink-0">
+                            <span className={cx('truncate', isUnread ? 'font-bold text-foreground' : 'text-ink2')}>{m.from}</span>
+                            <span className={cx('shrink-0 text-[12px] md:hidden', isUnread ? 'font-bold text-foreground' : 'text-muted-foreground')}>{m.time}</span>
+                          </span>
+                          <span className="block min-w-0 md:flex md:flex-1 md:items-center md:gap-1.5">
+                            {m.label && <span className="hidden shrink-0 rounded bg-[#dde3ea] px-1.5 text-[12px] text-ink2 md:inline dark:bg-muted">{m.label}</span>}
+                            <span className={cx('block truncate md:max-w-[75%] md:shrink-0', isUnread ? 'font-bold text-foreground' : 'text-ink2')}>{m.subject}</span>
+                            <span className="block min-w-0 truncate text-muted-foreground"><span className="hidden md:inline">- </span>{m.snippet}</span>
+                          </span>
                         </span>
-                        <span className={cx('w-14 shrink-0 text-right text-[12px]', isUnread ? 'font-bold text-foreground' : 'text-muted-foreground')}>{m.time}</span>
+                        <span className={cx('hidden w-14 shrink-0 text-right text-[12px] md:block', isUnread ? 'font-bold text-foreground' : 'text-muted-foreground')}>{m.time}</span>
                       </button>
                     </li>
                   )
@@ -139,17 +146,17 @@ export function MailScreen({ onOpenIncident }: { onOpenIncident: () => void }) {
                 <button className={iconBtn} aria-label="Delete"><Trash2 className="size-[18px]" /></button>
                 <button className={iconBtn} aria-label="Snooze"><Clock className="size-[18px]" /></button>
               </div>
-              <article className="min-h-0 flex-1 overflow-y-auto px-6 pb-10 @container">
-                <h1 className="flex flex-wrap items-center gap-3 pl-14 text-[22px] text-foreground">
+              <article className="min-h-0 flex-1 overflow-y-auto px-3 pb-10 sm:px-6">
+                <h1 className="flex flex-wrap items-center gap-3 text-[18px] text-foreground sm:pl-14 sm:text-[22px]">
                   {msg.subject}
                   <span className="rounded bg-muted px-1.5 py-0.5 text-[12px] text-ink2">Inbox</span>
                 </h1>
-                <div className="mt-5 flex items-start gap-4">
-                  {msg.alert ? <PlatformMark size={40} className="rounded-full" /> : <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ink2 text-[16px] font-medium text-white">{msg.from[0]}</span>}
+                <div className="mt-5 flex items-start gap-3 sm:gap-4">
+                  {msg.alert ? <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted"><PlatformMark size={26} /></span> : <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ink2 text-[16px] font-medium text-white">{msg.from[0]}</span>}
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline gap-x-2">
                       <span className="text-[14px] font-semibold text-foreground">{msg.from}</span>
-                      <span className="text-[12px] text-muted-foreground">&lt;{msg.alert ? 'alerts@monitoring.bank.internal' : 'colleague@bank.internal'}&gt;</span>
+                      <span className="hidden text-[12px] text-muted-foreground sm:inline">&lt;{msg.alert ? 'alerts@monitoring.bank.internal' : 'colleague@bank.internal'}&gt;</span>
                       <span className="ml-auto flex items-center gap-1 text-[12px] text-muted-foreground">Mon {msg.time.includes(':') ? msg.time : '09:02'}<button className="grid size-8 place-items-center rounded-full hover:bg-foreground/5" aria-label="Star"><Star className="size-4" /></button><button className="grid size-8 place-items-center rounded-full hover:bg-foreground/5" aria-label="Reply"><Reply className="size-4" /></button><button className="grid size-8 place-items-center rounded-full hover:bg-foreground/5" aria-label="More"><MoreVertical className="size-4" /></button></span>
                     </div>
                     <div className="text-[12px] text-muted-foreground">to me</div>
@@ -181,9 +188,10 @@ function AlertBody({ onOpen }: { onOpen: () => void }) {
     ['Started', 'Sat 02:10 IST', 'about 55 hours ago'],
   ]
   return (
-    <div className="mt-6 max-w-[640px] rounded-md bg-muted/60 px-4 py-8 sm:px-10">
+    <div className="mt-6 -ml-[52px] rounded-md bg-muted/60 px-3 py-6 sm:ml-0 sm:px-10 sm:py-10">
+      <div className="mx-auto max-w-[600px]">
       <div className="mb-5 flex items-center gap-2"><PlatformMark size={24} /><span className="text-[15px] font-semibold text-foreground">Model monitoring</span></div>
-      <div className="rounded-md border bg-background px-8 py-7">
+      <div className="rounded-md border bg-background px-4 py-5 sm:px-8 sm:py-7">
         <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[12px] font-medium text-bad"><span className="size-1.5 rounded-full bg-bad" />High impact</span>
         <h2 className="mt-3 text-[20px] font-semibold tracking-tight text-foreground">Fraud model precision dropped</h2>
         <p className="mt-2 text-[14px] leading-relaxed text-ink2">Hi Maya, <strong className="font-medium text-foreground">fraud-score-v4.2</strong> (Card fraud · Production) is flagging too many good transactions as fraud. Real fraud is still caught at the normal rate.</p>
@@ -197,12 +205,13 @@ function AlertBody({ onOpen }: { onOpen: () => void }) {
             ))}
           </tbody>
         </table>
-        <p className="mt-5 text-[14px] leading-relaxed text-ink2">Terra, the investigation agent, has started looking into it. It only reads data; nothing changes in production without your approval.</p>
-        <button onClick={onOpen} className="mt-6 h-10 rounded-md bg-primary px-6 text-[14px] font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">Open incident</button>
+        <p className="mt-5 text-[14px] leading-relaxed text-ink2">Tera, the investigation agent, has started looking into it. It only reads data; nothing changes in production without your approval.</p>
+        <button onClick={onOpen} data-tour="open-incident" className="mt-6 h-10 rounded-md bg-primary px-6 text-[14px] font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">Open incident</button>
       </div>
       <p className="mt-5 text-center text-[12px] leading-relaxed text-muted-foreground">
         You’re getting this because you own fraud-score-v4.2.<br />Alert rule: precision below 85% for 30 minutes · <span className="underline">Notification settings</span>
       </p>
+      </div>
     </div>
   )
 }

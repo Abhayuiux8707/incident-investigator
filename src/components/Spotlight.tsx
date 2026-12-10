@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, X } from 'lucide-react'
 import type { Scenario } from '../engine'
 import { AgentMark, Button } from '../ui'
 
-// Terra points at the workspace. Everything except the section it is talking about
+// Tera points at the workspace. Everything except the section it is talking about
 // is dimmed, and its note sits directly under that section, so the eye never has to travel.
 // The page underneath stays usable. In a walkthrough Maya sets the pace: nothing moves on
 // until she clicks Next.
@@ -107,7 +107,7 @@ export function Spotlight({ s }: { s: Scenario }) {
           boxShadow: '0 0 0 200vmax color-mix(in oklch, oklch(0.16 0.02 265) 62%, transparent)' }} />
       <div ref={cardRef}
         className="pointer-events-auto absolute top-0 left-0 rounded-xl bg-popover p-4 text-popover-foreground shadow-float will-change-transform"
-        style={{ transform: `translate3d(${left}px, ${top}px, 0)`, width: w }} role="dialog" aria-label={step ? `Walkthrough, step ${step[0]} of ${step[1]}` : 'Note from Terra'} aria-live="polite">
+        style={{ transform: `translate3d(${left}px, ${top}px, 0)`, width: w }} role="dialog" aria-label={step ? `Walkthrough, step ${step[0]} of ${step[1]}` : 'Note from Tera'} aria-live="polite">
         {place !== 'inside' && (
           <span aria-hidden className="absolute size-3.5 rotate-45 rounded-[3px] bg-popover"
             style={{ left: notchX, ...(place === 'below' ? { top: -5 } : { bottom: -5 }) }} />

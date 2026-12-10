@@ -4,7 +4,7 @@ import { Eye, MessageSquare, X } from 'lucide-react'
 import type { Scenario } from '../engine'
 import { AgentMark, Button, cx } from '../ui'
 
-// Closed state of Terra: a floating mark that shows when it is working,
+// Closed state of Tera: a floating mark that shows when it is working,
 // counts what it has to tell you, and nudges with short, dismissible cards.
 // Nothing here dims or blocks the workspace.
 function useWide() {
@@ -14,7 +14,7 @@ function useWide() {
   return wide
 }
 
-// Terra's short notes. On wide screens they rise out of the floating island; on phones out of the floating mark.
+// Tera's short notes. On wide screens they rise out of the floating island; on phones out of the floating mark.
 export function NudgeStack({ s, origin, tail }: { s: Scenario; origin: string; tail?: number }) {
   const n = s.nudge
   const quiet = !n?.actions.length
@@ -29,7 +29,7 @@ export function NudgeStack({ s, origin, tail }: { s: Scenario; origin: string; t
       <AnimatePresence mode="popLayout">
         {shown && n && (
           <motion.div key={n.id} layout
-            // grows out of Terra's mark and folds back into it
+            // grows out of Tera's mark and folds back into it
             style={{ transformOrigin: origin }}
             initial={{ opacity: 0, scale: 0.3, y: 14, filter: 'blur(6px)', borderRadius: 40 }}
             animate={{ opacity: 1, scale: 1, y: 0, filter: 'blur(0px)', borderRadius: 14 }}
@@ -37,11 +37,11 @@ export function NudgeStack({ s, origin, tail }: { s: Scenario; origin: string; t
             transition={{ type: 'spring', stiffness: 260, damping: 26 }}
             role="status" aria-live="polite"
             className={cx('agent-border pointer-events-auto relative w-[min(340px,calc(100vw-32px))] bg-popover p-4')}>
-            {/* pointer back at the Ask Terra button it came from */}
+            {/* pointer back at the Ask Tera button it came from */}
             {tail !== undefined && <span aria-hidden className="absolute -bottom-[7px] size-3.5 rotate-45 rounded-[3px] border-r border-b border-border bg-popover" style={{ right: tail - 7 }} />}
             <div className="flex items-start justify-between gap-3">
               <div>
-              <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-agent"><AgentMark size={14} />Terra</p>
+              <p className="flex items-center gap-1.5 text-[12.5px] font-medium text-agent"><AgentMark size={14} />Tera</p>
               <p className={cx('pt-0.5 text-sm leading-snug font-semibold', n.tone === 'bad' && 'text-bad')}>{n.title}</p>
               </div>
               <div className="-mt-1 -mr-1.5 flex shrink-0 items-center">
@@ -71,7 +71,7 @@ export function AgentLauncher({ s }: { s: Scenario }) {
   const n = s.nudge
 
   const wide = useWide()
-  // Wide screens reach Terra from the floating island; only phones keep this floating mark.
+  // Wide screens reach Tera from the floating island; only phones keep this floating mark.
   if (wide || s.panelOpen) return null
   const shown = s.panelOpen ? null : n
   const status = s.busy ? `${s.busy}…` : null
@@ -90,7 +90,7 @@ export function AgentLauncher({ s }: { s: Scenario }) {
             </motion.button>
           )}
         </AnimatePresence>
-        <button onClick={() => s.setPanelOpen(!s.panelOpen)} aria-expanded={s.panelOpen} aria-label={`${s.panelOpen ? 'Close' : 'Open'} Terra${s.unread ? `, ${s.unread} new` : ''}`}
+        <button onClick={() => s.setPanelOpen(!s.panelOpen)} aria-expanded={s.panelOpen} aria-label={`${s.panelOpen ? 'Close' : 'Open'} Tera${s.unread ? `, ${s.unread} new` : ''}`}
           className={cx('group relative grid place-items-center rounded-[28%] transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50', 'size-13 shadow-float')}>
           <AgentMark size={48} active={!!s.busy} />
           {s.unread > 0 && (

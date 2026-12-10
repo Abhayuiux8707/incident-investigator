@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  CAUSE_META, causesFor, OPTIONS, RESTORE_OPTION, SOURCE_ORDER, SOURCES, SPOTS, hourToDate,
+  ACCEPT_OPTION, CAUSE_META, causesFor, OPTIONS, RESTORE_OPTION, SOURCE_ORDER, SOURCES, SPOTS, hourToDate,
   type Cause, type CauseId, type OptionId, type RemediationOption, type SourceId, type SourceStatus, type SpotId, type Variant,
 } from './data'
 
@@ -33,8 +33,8 @@ export type Spot = { id: SpotId; note: string; step?: string; n: number }
 const MON_0902 = hourToDate(69 + 2 / 60).getTime()
 export const clockDate = (min: number) => new Date(MON_0902 + min * 60_000)
 
-type Flags = { challenged: boolean; context: boolean; reopened: boolean; unblocked: boolean; ravi: 'none' | 'drafting' | 'sent' | 'replied'; round: 1 | 2; disputed: CauseId[]; scheduled: boolean }
-const initialFlags: Flags = { challenged: false, context: false, reopened: false, unblocked: false, ravi: 'none', round: 1, disputed: [], scheduled: false }
+type Flags = { expected: boolean; challenged: boolean; context: boolean; reopened: boolean; unblocked: boolean; ravi: 'none' | 'drafting' | 'sent' | 'replied'; round: 1 | 2; disputed: CauseId[]; scheduled: boolean }
+const initialFlags: Flags = { expected: false, challenged: false, context: false, reopened: false, unblocked: false, ravi: 'none', round: 1, disputed: [], scheduled: false }
 
 export function useScenario() {
   const [variant, setVariantState] = useState<Variant>('standard')
@@ -100,6 +100,8 @@ export function useScenario() {
     if (open) { setNudge(null); setUnread(0) }
   }, [])
   const dismissNudge = useCallback(() => setNudge(null), [])
+  // A short note from Tera that isn't part of the investigation (used when the guide hands back).
+  const greet = useCallback((title: string, body?: string) => setNudge({ id: Date.now(), tone: 'default', title, body, actions: [] }), [])
   const did = useCallback((text: string, spotId?: SpotId) => say({ role: 'agent', kind: 'action', text, spot: spotId }), [say])
   const log = useCallback((actor: AuditEntry['actor'], text: string, kind: AuditEntry['kind'] = 'note') => {
     setAudit(a => [...a, { id: ids.current++, at: clockRef.current, actor, text, kind }])
@@ -148,7 +150,7 @@ export function useScenario() {
   const walkthrough = useCallback(() => {
     const v = variantRef.current
     if (flagsRef.current.round === 2) return tour(['cause-threshold', 'latency', 'recommend'])
-    tour(v === 'low' ? ['coverage', 'drift', 'recommend'] : v === 'conflict' ? ['onset-gap', 'matrix', 'recommend'] : ['onset-gap', 'drift', 'matrix', 'recommend'])
+    tour(v === 'low' ? ['coverage', 'drift', 'recommend'] : v === 'conflict' ? ['onset-gap', 'matrix', 'recommend'] : v === 'intended' ? ['onset-gap', 'cause-pipeline', 'recommend'] : ['onset-gap', 'drift', 'matrix', 'recommend'])
   }, [tour])
 
   const causes: Cause[] = useMemo(() => {
@@ -157,8 +159,9 @@ export function useScenario() {
     return c
   }, [variant, flags, revealed])
 
-  const options: RemediationOption[] = flags.round === 2 ? [RESTORE_OPTION, OPTIONS[3]] : OPTIONS
-  const recommended: OptionId = flags.round === 2 ? 'restoreThreshold' : 'revert'
+  const options: RemediationOption[] = flags.round === 2 ? [RESTORE_OPTION, OPTIONS[3]] : variant === 'intended' ? [ACCEPT_OPTION, OPTIONS[0]] : OPTIONS
+  const recommended: OptionId = flags.round === 2 ? 'restoreThreshold' : variant === 'intended' ? 'accept' : 'revert'
+  const recommendedRef = useRef(recommended); recommendedRef.current = recommended
 
   // ------------------------------------------------------------------ investigation
   const startInvestigation = useCallback((v: Variant) => {
@@ -214,28 +217,38 @@ export function useScenario() {
         say({ role: 'agent', tone: 'warn', headline: 'I can’t confirm the cause yet', text: 'My best guess is the pipeline update, but I’m only 46% sure. One more check would settle it.', bulletsLabel: 'Why I’m not sure', bullets: [
           { t: 'The pipeline logs didn’t respond, so I can’t see what changed at 02:00.', spot: 'coverage' },
           { t: 'Only one input changed: merchant category. That usually means an upstream data change.', spot: 'drift' },
-          'The check that would settle it: pipeline logs for Sat 01:30–03:00.'],
-          actions: [{ id: 'retry', label: 'Check pipeline logs again', primary: true }, { id: 'context', label: 'Add what I know' }],
+          'The check that would settle it: pipeline logs for Sat 01:30–03:00.',
+          'Was this drop expected? If someone planned it, tell me.'],
+          actions: [{ id: 'retry', label: 'Check pipeline logs again', primary: true }, { id: 'expected', label: 'This was expected' }, { id: 'context', label: 'Add what I know' }],
           nudgeActions: [{ id: 'retry', label: 'Check again', primary: true }, walk] })
       } else if (v === 'conflict') {
         say({ role: 'agent', tone: 'warn', headline: 'Two causes look equally likely', text: 'The pipeline update and the weekend promotion are about equally supported, so I won’t pick one yet.', bulletsLabel: 'What tells them apart', bullets: [
           { t: 'Pipeline update (44%): merchant category went missing for 31% of transactions after 02:00.', spot: 'onset-gap' },
           { t: 'Promotion (41%): 3,900 new merchants joined on Friday, and their codes may not be recognised.', spot: 'matrix' },
-          'One question decides it: are the missing categories mostly from the new merchants?'],
-          actions: [{ id: 'segment', label: 'Check which merchants', primary: true }, { id: 'context', label: 'I know about the promotion' }],
+          'One question decides it: are the missing categories mostly from the new merchants?',
+          'Was this drop expected? If someone planned it, tell me.'],
+          actions: [{ id: 'segment', label: 'Check which merchants', primary: true }, { id: 'expected', label: 'This was expected' }, { id: 'context', label: 'I know about the promotion' }],
           nudgeActions: [{ id: 'segment', label: 'Check which merchants', primary: true }, walk] })
+      } else if (v === 'intended') {
+        say({ role: 'agent', tone: 'ok', headline: 'This drop was planned', text: 'The 02:00 pipeline update was a planned taxonomy migration. Fraud Ops approved this dip in change CHG-3318, so I don’t recommend a fix.', bulletsLabel: 'How I know', bullets: [
+          { t: 'The drop started 10 minutes after the planned update.', spot: 'onset-gap' },
+          { t: 'Change CHG-3318 expects precision of 82–84% until model v4.3 ships on Wednesday. We’re at 83.0%.', spot: 'cause-pipeline' },
+          'Undoing the update would reverse the migration, so I’d hold the alert instead and watch the 82% floor.'],
+          actions: [{ id: 'options', label: 'See options', primary: true }, { id: 'challenge-menu', label: 'I disagree' }],
+          nudgeActions: [{ ...walk, primary: true }, { id: 'options', label: 'See options' }] })
       } else {
         say({ role: 'agent', headline: 'I found the likely cause', text: v === 'partial' ? 'A data pipeline update on Saturday at 02:00 broke merchant categories. I’m 72% sure, but I couldn’t check one source.' : 'A data pipeline update on Saturday at 02:00 broke merchant categories. I’m 72% sure.', bulletsLabel: 'How I know', bullets: [
           { t: 'The drop started 10 minutes after the update.', spot: 'onset-gap' },
           { t: 'Only 1 of 42 inputs changed: merchant category. A server problem would usually affect many.', spot: 'drift' },
           { t: 'The update couldn’t recognise 14,203 merchant codes, so it marked them as missing.', spot: 'cause-pipeline' },
           { t: 'The model and its threshold haven’t changed.', spot: 'matrix' },
-          ...(v === 'partial' ? [{ t: 'I couldn’t read the server change log (no access), so I haven’t ruled out the server upgrade.', spot: 'coverage' as SpotId }] : [])],
+          ...(v === 'partial' ? [{ t: 'I couldn’t read the server change log (no access), so I haven’t ruled out the server upgrade.', spot: 'coverage' as SpotId }] : []),
+          'Was this drop expected? If someone planned it, tell me before you pick a fix.'],
           card: { kind: 'trend' },
-          actions: [{ id: 'options', label: 'See fix options', primary: true }, { id: 'challenge-menu', label: 'I disagree' }, { id: 'context', label: 'Add what I know' }],
+          actions: [{ id: 'options', label: 'See fix options', primary: true }, { id: 'expected', label: 'This was expected' }, { id: 'challenge-menu', label: 'I disagree' }, { id: 'context', label: 'Add what I know' }],
           nudgeActions: [{ ...walk, primary: true }, { id: 'options', label: 'See fix options' }] })
       }
-      log('Agent', v === 'low' ? 'Finding: pipeline change, 46% (unverified)' : v === 'conflict' ? 'Finding: conflicting evidence (44% / 41%)' : 'Finding: pipeline change, 72%', 'note')
+      log('Agent', v === 'intended' ? 'Finding: planned change CHG-3318, 88%. No fix recommended' : v === 'low' ? 'Finding: pipeline change, 46% (unverified)' : v === 'conflict' ? 'Finding: conflicting evidence (44% / 41%)' : 'Finding: pipeline change, 72%', 'note')
     })
   }, [later, log, say, did])
 
@@ -254,7 +267,7 @@ export function useScenario() {
     if (id === 'tour') { setNudge(null); walkthrough(); return }
     if (id === 'open') { setPanelOpen(true); return }
     if (id === 'challenge-menu') {
-      // Disagreeing from the conversation stays in the conversation: Terra asks, Maya picks.
+      // Disagreeing from the conversation stays in the conversation: Tera asks, Maya picks.
       setPanelOpen(true)
       const others = [...causesFor(variantRef.current, flagsRef.current)].sort((a, b) => b.confidence - a.confidence).slice(1)
       say({ role: 'user', text: 'I disagree.' })
@@ -339,6 +352,24 @@ export function useScenario() {
       })
       return
     }
+    if (id === 'expected') {
+      // Maya says the drop was planned: Tera looks for the plan before taking her word or ignoring it.
+      if (f.expected) return
+      setPanelOpen(true)
+      say({ role: 'user', text: 'This drop was expected. The pipeline update was planned.' })
+      log('Maya', 'Said the drop was expected (planned pipeline update)', 'note')
+      setBusy('Looking for the change record for the 02:00 update')
+      later(2000, () => {
+        tick(2); setBusy(null)
+        setFlags(x => ({ ...x, expected: true }))
+        log('Agent', 'Read change CHG-3291 (merchant_features_daily v3.9): expects ≥99% code coverage and no precision impact', 'read')
+        did('Read change record CHG-3291 for the v3.9 update', 'cause-pipeline')
+        say({ role: 'agent', tone: 'warn', headline: 'The update was planned, but this drop wasn’t', text: 'I found the plan for the v3.9 update (change CHG-3291). It expected at least 99% of merchant codes to map, and no change to precision. Only 69.1% mapped, so this drop is a side effect nobody signed off.',
+          bullets: [{ t: 'See the update’s log', spot: 'cause-pipeline' }, 'If there’s a separate plan that accepted this drop, add it and I’ll close the incident as expected.'],
+          actions: [{ id: 'options', label: 'See fix options', primary: true }, { id: 'context', label: 'Add what I know' }] })
+      })
+      return
+    }
     if (id === 'ravi') { setFlags(x => ({ ...x, ravi: 'drafting' })); return }
     if (id === 'schedule-check') {
       setFlags(x => ({ ...x, scheduled: true }))
@@ -378,9 +409,11 @@ export function useScenario() {
       return
     }
     if (id === 'options') {
-      setStage('decision'); setView('decision'); setChosen(f.round === 2 ? 'restoreThreshold' : 'revert'); tick(1)
+      setStage('decision'); setView('decision'); setChosen(recommendedRef.current); tick(1)
       did('Tested each option on the last 56 hours of real traffic')
-      if (f.round === 1) {
+      if (v === 'intended') {
+        say({ role: 'agent', text: 'I recommend keeping the planned change and holding this alert until Wednesday. Undoing the update would lift precision, but it would also reverse the migration Fraud Ops signed off.', card: { kind: 'options' } })
+      } else if (f.round === 1) {
         say({ role: 'agent', text: 'I recommend undoing the pipeline update. It brings precision back the most today, it’s low risk, and it can be reversed in one step.', card: { kind: 'options' } })
       } else {
         say({ role: 'agent', text: 'Removing the hidden threshold setting should bring precision back to about 90.4%. The pipeline undo stays in place.' })
@@ -391,9 +424,9 @@ export function useScenario() {
     if (id === 'approve-request') { setApprovalOpen(true); return }
     if (id === 'approve-cancel') { setApprovalOpen(false); return }
     if (id === 'approve') {
-      const opt = [...OPTIONS, RESTORE_OPTION].find(o => o.id === chosenRef.current)!
+      const opt = [...OPTIONS, RESTORE_OPTION, ACCEPT_OPTION].find(o => o.id === chosenRef.current)!
       const rationale = payload ?? ''
-      const overrode = opt.id !== (f.round === 2 ? 'restoreThreshold' : 'revert')
+      const overrode = opt.id !== recommendedRef.current
       setApprovalOpen(false); tick(2)
       setApproved(a => [...a, { option: opt, rationale, overrode }])
       say({ role: 'user', text: `Approved: ${opt.title}.${rationale ? ` ${rationale}` : ''}` })
@@ -451,6 +484,8 @@ export function useScenario() {
       ? [{ label: 'Create a retraining job with the new merchant codes', state: 'pending' }, { label: 'Schedule validation and a side-by-side test', state: 'pending' }, { label: 'Let Fraud Operations know', state: 'pending' }]
       : opt.id === 'wait'
         ? [{ label: 'Record the decision: keep monitoring', state: 'pending' }, { label: 'Let Fraud Operations know', state: 'pending' }]
+      : opt.id === 'accept'
+        ? [{ label: 'Record the drop as expected, linked to CHG-3318', state: 'pending' }, { label: 'Hold this alert until Wed; alert you if precision falls below 82%', state: 'pending' }, { label: 'Let Fraud Operations know', state: 'pending' }]
         : [{ label: 'Save the current setup so it can be rolled back', state: 'pending' }, { label: opt.action, state: 'pending' }, { label: 'Check the change was applied', state: 'pending' }, { label: 'Let Fraud Operations know', state: 'pending' }]
     setExec(steps)
     steps.forEach((_, i) => {
@@ -461,10 +496,10 @@ export function useScenario() {
       })
     })
     const done = 400 + steps.length * 1100 + 300
-    if (opt.id === 'retrain' || opt.id === 'wait') {
+    if (opt.id === 'retrain' || opt.id === 'wait' || opt.id === 'accept') {
       later(done, () => {
-        tick(5); setStage('resolved'); setView('resolution'); log('System', 'Incident closed', 'note')
-        say({ role: 'agent', text: opt.id === 'retrain' ? 'Retraining is scheduled. Precision will stay around 83% until the new model passes validation. I’ll keep watching and tell you if it gets worse.' : 'Closed with no change. I’ll tell you if precision falls below 82%.' })
+        tick(5); setStage('resolved'); setView('resolution'); log('System', opt.id === 'accept' ? 'Incident closed as expected (CHG-3318)' : 'Incident closed', 'note')
+        say({ role: 'agent', text: opt.id === 'accept' ? 'Closed as expected. The alert is on hold until v4.3 ships on Wednesday, and I’ll tell you straight away if precision falls below 82%.' : opt.id === 'retrain' ? 'Retraining is scheduled. Precision will stay around 83% until the new model passes validation. I’ll keep watching and tell you if it gets worse.' : 'Closed with no change. I’ll tell you if precision falls below 82%.' })
       })
       return
     }
@@ -505,7 +540,7 @@ export function useScenario() {
     stage, view, setView, sources, revealed, flags, causes, feed, busy, audit, clock,
     options, recommended, chosen, setChosen, approvalOpen, approved, exec, recovery,
     focusCause, setFocusCause, highlight, setHighlight, act,
-    panelOpen, setPanelOpen, nudge, dismissNudge, unread, spot, focus, overlay, setOverlay, touring, tourNext, tourBack, clearSpot, show,
+    panelOpen, setPanelOpen, nudge, dismissNudge, greet, unread, spot, focus, overlay, setOverlay, touring, tourNext, tourBack, clearSpot, show,
   }
 }
 
@@ -515,11 +550,11 @@ function allSources(s: SourceStatus): Record<SourceId, SourceStatus> {
 
 export type Scenario = ReturnType<typeof useScenario>
 
-// One line on what Terra is doing, for the alert list and the incident page.
+// One line on what Tera is doing, for the alert list and the incident page.
 export function stageLabel(s: Scenario) {
-  if (s.busy) return 'Terra is investigating…'
+  if (s.busy) return 'Tera is investigating…'
   return ({
-    investigating: 'Terra is investigating…', findings: s.flags.round === 2 ? 'Found what it missed' : 'Likely cause found', decision: 'Waiting for your decision',
+    investigating: 'Tera is investigating…', findings: s.flags.round === 2 ? 'Found what it missed' : 'Likely cause found', decision: 'Waiting for your decision',
     executing: 'Applying your approved fix', monitoring: 'Watching recovery', reopened: 'Fix didn’t work · reopened', resolved: 'Resolved',
   } as const)[s.stage]
 }

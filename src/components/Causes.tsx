@@ -64,7 +64,7 @@ export function Causes({ s }: { s: Scenario }) {
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-[min(320px,calc(100vw-24px))]">
-                  <DropdownMenuLabel className="text-[13px] text-muted-foreground">{i === 0 ? 'What do you think it is instead?' : 'Tell Terra'}</DropdownMenuLabel>
+                  <DropdownMenuLabel className="text-[13px] text-muted-foreground">{i === 0 ? 'What do you think it is instead?' : 'Tell Tera'}</DropdownMenuLabel>
                   {(i === 0 ? sorted.slice(1) : [c]).map(o => (
                     <DropdownMenuItem key={o.id} onSelect={() => s.act('challenge-cause', o.id)} className="justify-between text-[14px]">
                       <span>{o.title}</span><span className="font-mono text-[12px] text-muted-foreground">{o.confidence}%</span>
@@ -216,7 +216,7 @@ const SCOPE: Record<string, string> = {
   pipelineLogs: 'Data updates and warnings, Sat 00:00–04:00',
 }
 
-// Where Terra looked. The findings live in the evidence; this card answers
+// Where Tera looked. The findings live in the evidence; this card answers
 // "what did it read, and what is it blind to?"
 export function Coverage({ s, bare }: { s: Scenario; bare?: boolean }) {
   const notChecked = SOURCE_ORDER.filter(id => s.sources[id] === 'timeout' || s.sources[id] === 'denied')
@@ -224,7 +224,7 @@ export function Coverage({ s, bare }: { s: Scenario; bare?: boolean }) {
   const busy = SOURCE_ORDER.some(id => s.sources[id] === 'running' || s.sources[id] === 'queued')
   return (
     <div data-spot="coverage" className="h-full"><Card className={cx('h-full', bare && 'border-0 bg-transparent py-0 shadow-none')}>
-      {!bare && <CardHeader icon={<Eye size={15} />} title="Where Terra looked" subtitle="Anything it couldn’t read lowers its confidence"
+      {!bare && <CardHeader icon={<Eye size={15} />} title="Where Tera looked" subtitle="Anything it couldn’t read lowers its confidence"
         right={notChecked.length ? <Pill tone="warn">{notChecked.length} couldn’t be read</Pill> : busy ? <Pill tone="agent"><Loader2 className="animate-spin" />{read} of 5 read</Pill> : null} />}
       <ul className={cx('divide-y pb-3', bare ? 'px-1' : 'px-5')}>
         {SOURCE_ORDER.map(id => <SourceRow key={id} id={id} st={s.sources[id]} />)}
@@ -279,14 +279,14 @@ function SourceRow({ id, st }: { id: SourceId; st: SourceStatus }) {
               <li key={i} className="text-[13px] leading-snug">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                   {x.lookup
-                    ? <span className="inline-flex h-5 items-center gap-1 rounded-md bg-info-soft px-1.5 text-[12px] text-info"><BookOpen size={11} />Guidelines</span>
+                    ? <span className="inline-flex h-5 items-center gap-1 rounded-md bg-info-soft px-1.5 text-[12px] text-info"><BookOpen size={13} />Guidelines</span>
                     : <FnChip fn={x.fn} />}
                   <span className={x.lookup ? 'text-muted-foreground' : 'text-ink2'}>{x.what}</span>
                   <span className="ml-auto text-faint tabular-nums">{x.rows && <>{x.rows} · </>}{(x.ms / 1000).toFixed(1)} s</span>
                 </div>
                 {x.retried && (
                   <div className="mt-1 flex items-start gap-1.5 text-muted-foreground">
-                    <RotateCcw size={11} className="mt-[3px] shrink-0" />{x.retried}
+                    <RotateCcw size={13} className="mt-[2px] shrink-0" />{x.retried}
                   </div>
                 )}
               </li>

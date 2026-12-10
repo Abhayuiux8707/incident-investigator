@@ -18,7 +18,7 @@ export function DecisionRoom({ s }: { s: Scenario }) {
     <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
       <Card>
         <CardHeader icon={<GitCompare size={15} />} title="Fix options"
-          subtitle="Each option was tested by replaying the last 56 hours of real traffic. Numbers with ≈ are estimated by Terra; the rest are measured in Teradata." />
+          subtitle="Each option was tested by replaying the last 56 hours of real traffic. Numbers with ≈ are estimated by Tera; the rest are measured in Teradata." />
         <OptionsCompare options={s.options} chosen={chosen.id} recommended={s.recommended} disabled={locked} onChoose={id => s.setChosen(id as typeof s.chosen)} />
       </Card>
 
@@ -41,7 +41,7 @@ export function DecisionRoom({ s }: { s: Scenario }) {
         {/* the one approve button lives in the page header */}
         {locked && s.approved.some(a => a.option.id === chosen.id) && (
           <div className="mt-auto border-t px-5 py-3">
-            <p className="flex items-center gap-2 py-1.5 text-[14px] text-ok"><CheckCircle2 size={15} />Approved by you. The result is on the Outcome tab.</p>
+            <p className="flex items-center gap-2 py-1.5 text-[14px] text-ok"><CheckCircle2 size={15} className="shrink-0" />Approved by you. The result is on the Outcome tab.</p>
           </div>
         )}
       </Card>
@@ -62,7 +62,8 @@ function Row({ icon, k, v }: { icon: React.ReactNode; k: string; v: string }) {
 export function ApprovalSheet({ s }: { s: Scenario }) {
   const o = s.options.find(x => x.id === s.chosen) ?? s.options[0]
   const overriding = o.id !== s.recommended
-  const noop = o.id === 'wait'
+  const noop = o.id === 'wait' || o.id === 'accept'
+  const planned = o.id === 'accept'
   const [plan, setPlan] = useState(false)
   const [rationale, setRationale] = useState('')
   const [ack, setAck] = useState(false)
@@ -75,6 +76,7 @@ export function ApprovalSheet({ s }: { s: Scenario }) {
 
   const steps = o.id === 'retrain' ? ['Create a retraining job with the new merchant codes', 'Schedule validation and a side-by-side test']
     : o.id === 'wait' ? ['Record the decision. Nothing changes in production.']
+    : planned ? ['Record the drop as expected, linked to CHG-3318', 'Hold this alert until v4.3 ships on Wednesday', 'Alert you if precision falls below 82%']
       : ['Save the current setup so it can be rolled back', o.action, 'Check the change worked, then watch precision for 2 hours']
 
   return (
@@ -88,9 +90,9 @@ export function ApprovalSheet({ s }: { s: Scenario }) {
         <div className="flex-1 space-y-5 overflow-y-auto px-6 pb-5">
           <div className="grid grid-cols-3 divide-x rounded-lg border">
             {noop ? <>
-              <Stat k="Precision" v="83.0%" sub="Stays at today’s level" />
+              <Stat k="Precision" v="83.0%" sub={planned ? 'As planned until Wed' : 'Stays at today’s level'} />
               <Stat k="Fraud caught" v={`${BASE_RECALL}%`} sub="Unchanged" />
-              <Stat k="Risk" v="High" sub="1,900 false flags a day" />
+              {planned ? <Stat k="Risk" v="Low" sub="Agreed in CHG-3318" /> : <Stat k="Risk" v="High" sub="1,900 false flags a day" />}
             </> : <>
               <Stat k="Precision" v={`≈${o.precision.toFixed(1)}%`} sub="Today 83.0%" good />
               <Stat k="Fraud caught" v={`≈${o.recall.toFixed(1)}%`} sub={`Usually ${BASE_RECALL}%`} />
@@ -99,7 +101,7 @@ export function ApprovalSheet({ s }: { s: Scenario }) {
           </div>
 
           {noop
-            ? <p className="text-[14px] leading-relaxed text-ink2">Nothing changes in production. Terra keeps watching and alerts you if precision falls below 82%.</p>
+            ? <p className="text-[14px] leading-relaxed text-ink2">{planned ? 'Nothing changes in production. The alert is held until v4.3 ships on Wednesday, and Tera tells you at once if precision falls below the 82% floor.' : 'Nothing changes in production. Tera keeps watching and alerts you if precision falls below 82%.'}</p>
             : <>
               <dl className="grid grid-cols-[96px_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-[14px]">
                 <dt className="text-muted-foreground">Scope</dt><dd className="text-foreground">{o.scope}</dd>
@@ -139,7 +141,7 @@ export function ApprovalSheet({ s }: { s: Scenario }) {
               <Checkbox checked={ack} onCheckedChange={v => setAck(v === true)} className="mt-0.5 size-[18px] bg-background" />
               <span>
                 <span className="flex items-center gap-1.5 text-[14px] font-medium text-foreground">
-                  {!ack && <AlertTriangle size={15} className="text-warn" />}This changes production
+                  {!ack && <AlertTriangle size={15} className="shrink-0 text-warn" />}This changes production
                 </span>
                 <span className="mt-0.5 block text-[14px] leading-relaxed text-ink2">I’ve reviewed the evidence and approve this change.</span>
               </span>
@@ -149,7 +151,7 @@ export function ApprovalSheet({ s }: { s: Scenario }) {
         <DialogFooter className="items-center border-t px-6 py-4">
           {!ready && <span className="mr-auto text-[13px] text-muted-foreground">{needsReason ? 'Add a reason to continue' : 'Tick the box above to approve'}</span>}
           <Button onClick={() => s.act('approve-cancel')}>Cancel</Button>
-          <Button variant="primary" disabled={!ready} onClick={() => s.act('approve', rationale.trim())}>{o.id === 'wait' ? 'Confirm' : 'Approve'}</Button>
+          <Button variant="primary" disabled={!ready} onClick={() => s.act('approve', rationale.trim())}>{noop ? 'Confirm' : 'Approve'}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

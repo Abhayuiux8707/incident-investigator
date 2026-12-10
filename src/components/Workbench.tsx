@@ -16,7 +16,7 @@ const RESULTS: Record<string, Result> = {
   flagRate: { cols: ['merchant_type', 'flags_per_1000'], rows: [['new merchant', 41.8], ['existing', 6.2]], scanned: '14.6M', secs: 1.6 },
   registryNoChange: { cols: ['model_id', 'version', 'threshold', 'changed_at', 'changed_by'], rows: [], note: 'No rows: the model and its threshold did not change in 30 days.', scanned: '412', secs: 0.2 },
 }
-const MISSING_SQL = `-- Added by Terra: share of rows with no merchant category, per hour
+const MISSING_SQL = `-- Added by Tera: share of rows with no merchant category, per hour
 SELECT DATE_TRUNC('hour', score_ts) AS hr,
        AVG(CASE WHEN merchant_category IS NULL THEN 1.0 ELSE 0 END) AS missing_share
 FROM fraud.features_scored
@@ -62,11 +62,11 @@ function PanelHeader({ title, sub, onClose, children }: { title: string; sub: st
   )
 }
 
-// Terra's presence inside code: a caret with its name, like a collaborator in a shared editor.
+// Tera's presence inside code: a caret with its name, like a collaborator in a shared editor.
 export function TerraCaret() {
   return (
-    <span className="relative inline-block h-[1.15em] w-[2px] translate-y-[3px] bg-agent-accent align-baseline" aria-label="Terra is typing">
-      <span className="absolute -top-[18px] left-0 rounded-sm rounded-bl-none bg-agent-accent px-1 py-px text-[10.5px] leading-none font-medium whitespace-nowrap text-white">Terra</span>
+    <span className="relative inline-block h-[1.15em] w-[2px] translate-y-[3px] bg-agent-accent align-baseline" aria-label="Tera is typing">
+      <span className="absolute -top-[18px] left-0 rounded-sm rounded-bl-none bg-agent-accent px-1 py-px text-[10.5px] leading-none font-medium whitespace-nowrap text-white">Tera</span>
     </span>
   )
 }
@@ -81,7 +81,7 @@ const PY_OUT: Record<string, string> = {
   missing: 'hr          missing_merchant_category\nSat 01:00   0.2%\nSat 02:00   18.6%\nSat 03:00   31.0%\nSat 04:00   31.1%',
 }
 const START: Cell[] = [
-  { id: 1, kind: 'md', src: '# INC-2041 · Precision drop on fraud-score-v4.2\nEvery query Terra ran. Edit any cell and run it again.' },
+  { id: 1, kind: 'md', src: '# INC-2041 · Precision drop on fraud-score-v4.2\nEvery query Tera ran. Edit any cell and run it again.' },
   { id: 2, kind: 'py', src: "from teradataml import create_context, DataFrame\ncreate_context(host='vantage-prod', database='fraud')" },
   { id: 3, kind: 'sql', src: Q.onset.sql },
   { id: 4, kind: 'md', src: '## What changed\nOnly one input moved. Check its drift against training data.' },
@@ -112,8 +112,8 @@ export function NotebookPanel({ onClose }: { onClose?: () => void }) {
     for (const c of cells) if (c.kind !== 'md') { n += 1; setCount(n); await run(c, n) }
     setBusy(false)
   }
-  // Terra writes a cell in front of her, like a collaborator typing in a shared notebook, then runs it.
-  // Bring Terra's work into view: the new cell as it starts typing, then its result.
+  // Tera writes a cell in front of her, like a collaborator typing in a shared notebook, then runs it.
+  // Bring Tera's work into view: the new cell as it starts typing, then its result.
   const follow = (id: number, block: ScrollLogicalPosition) => requestAnimationFrame(() =>
     document.querySelector(`[data-cell="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block }))
   const terraAdd = () => {
@@ -138,8 +138,8 @@ export function NotebookPanel({ onClose }: { onClose?: () => void }) {
     <section className="flex h-full min-h-0 flex-col bg-background" aria-label="Notebook">
       <PanelHeader title="inc_2041_investigation.ipynb" sub={busy ? 'Running…' : 'Python 3'} onClose={onClose}>
         <Tooltip><TooltipTrigger asChild>
-          <Button size="sm" variant="ghost" className="h-8 text-[13px]" onClick={terraAdd} disabled={busy || cells.some(c => c.typing)} aria-label="Ask Terra to add a check"><AgentMark size={15} active={cells.some(c => c.typing)} />Add check</Button>
-        </TooltipTrigger><TooltipContent>Terra writes and runs a new check</TooltipContent></Tooltip>
+          <Button size="sm" variant="ghost" className="h-8 text-[13px]" onClick={terraAdd} disabled={busy || cells.some(c => c.typing)} aria-label="Ask Tera to add a check"><AgentMark size={15} active={cells.some(c => c.typing)} />Add check</Button>
+        </TooltipTrigger><TooltipContent>Tera writes and runs a new check</TooltipContent></Tooltip>
         <Button size="sm" variant="ghost" className="h-8 text-[13px]" onClick={runAll} disabled={busy}>{busy ? <Spinner className="size-3.5" /> : <Play />}Run all</Button>
       </PanelHeader>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
@@ -176,7 +176,7 @@ export function NotebookPanel({ onClose }: { onClose?: () => void }) {
   )
 }
 
-// ------------------------------------------------------------------ SQL editor: run queries on Teradata, with Terra's history
+// ------------------------------------------------------------------ SQL editor: run queries on Teradata, with Tera's history
 const HISTORY: { label: string; key: keyof typeof Q }[] = [
   { label: 'Precision by hour', key: 'onset' },
   { label: 'Drift in merchant_category', key: 'psi' },
@@ -222,7 +222,7 @@ export function SqlPanel({ onClose }: { onClose?: () => void }) {
         {(['results', 'history'] as const).map(t => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
             className={cx('flex items-center gap-1.5 border-b-2 py-2 text-[13px] capitalize', tab === t ? 'border-primary font-medium text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground')}>
-            {t === 'history' && <History className="size-3.5" />}{t === 'history' ? 'Terra’s queries' : 'Results'}
+            {t === 'history' && <History className="size-3.5" />}{t === 'history' ? 'Tera’s queries' : 'Results'}
           </button>
         ))}
       </div>

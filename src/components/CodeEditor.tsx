@@ -4,7 +4,7 @@ import { AgentMark, Button, cx } from '../ui'
 import { TerraCaret } from './Workbench'
 
 // ------------------------------------------------------------------ a code editor, docked in the platform
-// Maya's repo for the fraud model. Terra can draft the rollback right in the pipeline config,
+// Maya's repo for the fraud model. Tera can draft the rollback right in the pipeline config,
 // typing in front of her like a collaborator; nothing is deployed until she approves it in the incident.
 type FileId = 'config' | 'transform' | 'serving' | 'readme'
 const FILES: Record<FileId, { path: string; lang: 'yaml' | 'py' | 'md'; text: string }> = {
@@ -43,7 +43,7 @@ const TREE: { dir: string; files: FileId[] }[] = [
   { dir: '', files: ['readme'] },
 ]
 const EDIT_LINE = 5
-const AFTER = '  version: v3.8                  # rolled back by Terra for INC-2041 (draft)'
+const AFTER = '  version: v3.8                  # rolled back by Tera for INC-2041 (draft)'
 
 // Small, theme-aware highlighting: comments, keys, strings, keywords.
 function highlight(line: string, lang: 'yaml' | 'py' | 'md'): ReactNode {
@@ -67,7 +67,7 @@ export function CodeEditor() {
   const [open, setOpen] = useState<FileId>('config')
   const [tabs, setTabs] = useState<FileId[]>(['config', 'transform'])
   const [config, setConfig] = useState(FILES.config.text)
-  const [caret, setCaret] = useState<number | null>(null) // column on EDIT_LINE while Terra types
+  const [caret, setCaret] = useState<number | null>(null) // column on EDIT_LINE while Tera types
   const [phase, setPhase] = useState<'idle' | 'typing' | 'review' | 'kept'>('idle')
   const timer = useRef<number | null>(null)
   useEffect(() => () => { if (timer.current) clearInterval(timer.current) }, [])
@@ -77,7 +77,7 @@ export function CodeEditor() {
   const lines = text.split('\n')
   const openFile = (f: FileId) => { setOpen(f); setTabs(t => (t.includes(f) ? t : [...t, f])) }
 
-  // Terra deletes back to "v3." then types the new version and a note, one character at a time.
+  // Tera deletes back to "v3." then types the new version and a note, one character at a time.
   const draft = () => {
     openFile('config')
     const before = FILES.config.text.split('\n')[EDIT_LINE]
@@ -138,8 +138,8 @@ export function CodeEditor() {
           </div>
           {open === 'config' && phase === 'idle' && (
             <div className="flex shrink-0 items-center justify-between gap-3 border-b bg-agent-accent/8 px-3 py-2 text-[13px]">
-              <span className="text-ink2">Terra can draft the rollback for INC-2041 in this file.</span>
-              <Button size="sm" onClick={draft}><AgentMark size={16} />Let Terra draft it</Button>
+              <span className="text-ink2">Tera can draft the rollback for INC-2041 in this file.</span>
+              <Button size="sm" onClick={draft}><AgentMark size={16} />Let Tera draft it</Button>
             </div>
           )}
           <div className="min-h-0 flex-1 overflow-auto py-2 font-mono text-[13px] leading-6">
@@ -157,7 +157,7 @@ export function CodeEditor() {
           </div>
           {open === 'config' && (phase === 'review' || phase === 'kept') && (
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t px-3 py-2 text-[13px]">
-              <span className="text-ink2">{phase === 'review' ? 'Terra changed 1 line. It’s a draft: nothing deploys until you approve the fix in the incident.' : 'Draft kept on branch terra/inc-2041-rollback.'}</span>
+              <span className="text-ink2">{phase === 'review' ? 'Tera changed 1 line. It’s a draft: nothing deploys until you approve the fix in the incident.' : 'Draft kept on branch tera/inc-2041-rollback.'}</span>
               {phase === 'review' && <span className="flex gap-2"><Button size="sm" variant="ghost" onClick={undo}><Undo2 />Undo</Button><Button size="sm" variant="primary" onClick={() => setPhase('kept')}><Check />Keep draft</Button></span>}
             </div>
           )}
@@ -165,7 +165,7 @@ export function CodeEditor() {
       </div>
       {/* status bar */}
       <div className="flex h-6 shrink-0 items-center justify-between bg-primary px-3 text-[11.5px] text-primary-foreground">
-        <span className="flex items-center gap-1.5"><GitBranch className="size-3" />{phase === 'kept' ? 'terra/inc-2041-rollback' : 'main'}</span>
+        <span className="flex items-center gap-1.5"><GitBranch className="size-3" />{phase === 'kept' ? 'tera/inc-2041-rollback' : 'main'}</span>
         <span>Teradata: vantage-prod · {file.lang === 'py' ? 'Python' : file.lang === 'yaml' ? 'YAML' : 'Markdown'}</span>
       </div>
     </section>

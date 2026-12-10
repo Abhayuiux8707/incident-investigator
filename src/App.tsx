@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ChevronLeft, Eye, Link2, Loader2, CircleHelp, ScrollText, ShieldCheck, Bell, Boxes, ChevronsUpDown, FlaskConical, Gauge, House, Moon, RotateCcw, Send, Settings, Sun } from 'lucide-react'
+import { ChevronLeft, Eye, Loader2, CircleHelp, ScrollText, ShieldCheck, Bell, Boxes, ChevronsUpDown, Layers, Gauge, House, Moon, RotateCcw, Send, Settings, Sun } from 'lucide-react'
 import { useScenario, type Scenario } from './engine'
 import { BASE_RECALL, OTHER_INCIDENTS, SOURCE_ORDER, VARIANTS, fmt, hourToDate, type TZ } from './data'
 import { Timeline } from './components/Timeline'
@@ -15,21 +15,23 @@ import { Spotlight } from './components/Spotlight'
 import { ToolDock, TOOLS, type ToolId } from './components/ToolDock'
 import { HomePage, IncidentsPage } from './components/Home'
 import { MailScreen } from './components/Mail'
+import { ProductTour } from './components/ProductTour'
 import { DriftChart, RecommendCard, Section } from './components/Reasoning'
 import { AgentMark, Button, Pill, PlatformMark, SOURCE_LABEL, cx, useMedia } from './ui'
 import { useTheme } from './theme'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarTrigger } from '@/components/ui/sidebar'
+import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarRail, SidebarSeparator, SidebarTrigger } from '@/components/ui/sidebar'
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
 import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 
 const PANEL_W = 400
+const TOOL_TIP: Record<ToolId, string> = { notebook: 'Jupyter notebook, with every query Tera ran', vscode: 'Code editor, on the fraud-model repo', sql: 'SQL editor on Teradata' }
 const TOOL_W = 600
 type Tool = ToolId | null
 
@@ -39,12 +41,12 @@ export default function App() {
   const [preview, setPreview] = useState<string | null>(null)
   const openPast = (id: string) => { setPreview(id); setPage('past') }
   const [theme, setTheme] = useTheme()
-  // Terra always docks beside the work so you can keep working; only phones get an overlay.
+  // Tera always docks beside the work so you can keep working; only phones get an overlay.
   const canDock = useMedia('(min-width: 768px)')
   const roomy = useMedia('(min-width: 1600px)')
   const [navOpen, setNavOpen] = useState(true)
-  // While Terra is open on mid-size screens, the sidebar folds to icons to give the work room.
-  // Notebook or SQL editor, docked beside the work like Terra.
+  // While Tera is open on mid-size screens, the sidebar folds to icons to give the work room.
+  // Notebook or SQL editor, docked beside the work like Tera.
   const [tool, setTool] = useState<Tool>(null)
   // Docked panes are resizable from their left edge, like an editor's split view.
   const [toolW, setToolW] = useState(TOOL_W)
@@ -52,10 +54,22 @@ export default function App() {
   const [dragging, setDragging] = useState(false)
   useEffect(() => { if (!roomy) setNavOpen(!s.panelOpen && !tool) }, [s.panelOpen, roomy, tool])
   const toggleTheme = () => setTheme(theme === 'light' ? 'dark' : 'light')
-  // Maya lands on Home, where alerts are listed. Anything Terra points at
+  // Maya lands on Home, where alerts are listed. Anything Tera points at
   // (a walkthrough step, a fix option, an approval) takes her into the incident.
   // The story starts in Maya's inbox on Monday morning; the alert email's button opens the incident.
   const [page, setPage] = useState<Page>('mail')
+  const [opening, setOpening] = useState(false)
+  // The guide starts on every load, from the Gmail page. Help replays it.
+  const [tour, setTour] = useState<number | null>(0)
+  // Ending the guide sends Tera home to Ask Tera, where it says it's there when needed.
+  const greetRef = useRef(false)
+  const sayHome = () => s.greet('I’m right here whenever you need me')
+  const endTour = () => {
+    setTour(null)
+    if (page === 'incident' && !opening) sayHome(); else greetRef.current = true
+  }
+  const startTour = () => { setPage('mail'); setTour(0) }
+  const tourEl = (where: 'mail' | 'app' | 'opening') => <ProductTour step={tour} page={where} onStep={setTour} onEnd={endTour} />
   const sig = `${s.spot?.n ?? ''}|${s.view}|${s.approvalOpen}`
   const lastSig = useRef(sig)
   useEffect(() => { if (sig !== lastSig.current) { lastSig.current = sig; if (s.spot || s.approvalOpen || s.view !== 'investigation') setPage('incident') } }, [sig, s.spot, s.approvalOpen, s.view])
@@ -63,13 +77,21 @@ export default function App() {
   const scrollRef = useRef<HTMLDivElement>(null)
   useEffect(() => { document.title = page === 'mail' ? 'Inbox (2) · Gmail' : page === 'incident' ? 'INC-2041 · Fraud model precision dropped' : `${CRUMB[page]} · Model monitoring` }, [page])
 
-  // Terra starts fresh the moment she opens the incident, so she sees it working.
-  if (page === 'mail') return <MailScreen onOpenIncident={() => { s.restart(); setPage('incident') }} />
+  // Tera starts fresh the moment she opens the incident, so she sees it working.
+  if (opening) return <>{<OpeningScreen />}{tourEl('opening')}</>
+  if (page === 'mail') return <><MailScreen onOpenIncident={() => {
+    // A short hand-off screen, so it's clear the link is taking her into the monitoring platform.
+    setOpening(true)
+    window.setTimeout(() => {
+      s.restart(); setPage('incident'); setOpening(false)
+      if (greetRef.current) { greetRef.current = false; window.setTimeout(sayHome, 900) }
+    }, 1400)
+  }} />{tourEl('mail')}</>
 
   return (
     <TooltipProvider delayDuration={300}>
       <SidebarProvider open={navOpen} onOpenChange={setNavOpen} className="h-svh overflow-hidden" style={{ '--sidebar-width': '16rem' } as React.CSSProperties}>
-        <AppSidebar s={s} page={page} onPage={setPage} theme={theme} onTheme={toggleTheme} />
+        <AppSidebar s={s} page={page} onPage={setPage} theme={theme} onTheme={toggleTheme} onTour={startTour} />
         <SidebarInset className="@container min-w-0 overflow-hidden">
           <SiteHeader page={page} onPage={setPage} past={preview} />
           <div className="relative flex min-h-0 flex-1">
@@ -78,7 +100,7 @@ export default function App() {
             {page === 'incidents' && <div className="max-w-[1600px] px-4 pt-6 pb-28 @3xl:px-6 @6xl:px-12"><IncidentsPage s={s} onOpen={openIncident} onPreview={openPast} /></div>}
             {page === 'past' && preview && <div className="max-w-[1600px] px-4 pt-6 pb-28 @3xl:px-6 @6xl:px-12"><PastIncidentPage id={preview} onBack={() => setPage('incidents')} /></div>}
             {page === 'models' && <div className="max-w-[1600px] px-4 pt-6 pb-28 @3xl:px-6 @6xl:px-12"><ModelsPage s={s} onOpenIncident={openIncident} /></div>}
-            {page === 'audit' && <div className="max-w-[1600px] space-y-6 px-4 pt-6 pb-28 @3xl:px-6 @6xl:px-12"><div><h1 className="text-[22px] font-semibold tracking-tight @3xl:text-2xl">Audit log</h1><p className="mt-1 text-sm text-muted-foreground">Every read, decision and change by Terra and people, in order. Read-only, and exported with the incident report.</p></div><AuditTable s={s} tz={tz} /></div>}
+            {page === 'audit' && <div className="max-w-[1600px] space-y-6 px-4 pt-6 pb-28 @3xl:px-6 @6xl:px-12"><div><h1 className="text-[22px] font-semibold tracking-tight @3xl:text-2xl">Audit log</h1><p className="mt-1 text-sm text-muted-foreground">Every read, decision and change by Tera and people, in order. Read-only, and exported with the incident report.</p></div><AuditTable s={s} tz={tz} /></div>}
             {page === 'monitoring' && <div className="max-w-[1600px] px-4 pt-6 pb-28 @3xl:px-6 @6xl:px-12"><MonitoringPage s={s} /></div>}
             {page === 'incident' && <>
             <PageHeader s={s} onBack={() => setPage('incidents')} />
@@ -99,7 +121,7 @@ export default function App() {
             </div>
             </>}
           </div>
-          <Island s={s} page={page} tool={tool} onTool={t => setTool(cur => (cur === t ? null : t))} onOpenIncident={openIncident} onTop={() => scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })} />
+          <Island s={s} page={page} quiet={tour !== null} onOpenIncident={openIncident} onTop={() => scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })} />
           </div>
         </SidebarInset>
 
@@ -119,7 +141,7 @@ export default function App() {
         {canDock ? (
           <motion.div initial={false} animate={{ width: s.panelOpen ? panelW : 0 }} transition={dragging ? { duration: 0 } : { type: 'spring', stiffness: 320, damping: 36 }}
             className="relative z-10 h-svh shrink-0 overflow-hidden" aria-hidden={!s.panelOpen}>
-            {s.panelOpen && <Resizer label="Resize Terra panel" width={panelW} min={340} max={640} onChange={setPanelW} onDrag={setDragging} />}
+            {s.panelOpen && <Resizer label="Resize Tera panel" width={panelW} min={340} max={640} onChange={setPanelW} onDrag={setDragging} />}
             <div className="h-full" style={{ width: panelW }}>
               <AgentPanel s={s} tz={tz} />
             </div>
@@ -134,10 +156,17 @@ export default function App() {
             )}
           </AnimatePresence>
         )}
-        <aside aria-label="Help" className="hidden h-svh w-12 shrink-0 flex-col items-center border-l bg-background pt-3 md:flex">
+        <aside aria-label="Tools" data-tour="tools" className="hidden h-svh w-12 shrink-0 flex-col items-center gap-1 border-l bg-background pt-3 md:flex">
           <Tooltip><TooltipTrigger asChild>
-            <Button variant="ghost" size="sm" className="size-8 p-0 text-muted-foreground" aria-label="Help"><CircleHelp className="size-[18px]" /></Button>
-          </TooltipTrigger><TooltipContent side="left">Help and documentation</TooltipContent></Tooltip>
+            <Button variant="ghost" size="sm" className="size-8 p-0 text-muted-foreground" aria-label="Help: replay the product tour" data-tour="help" onClick={startTour}><CircleHelp className="size-[18px]" /></Button>
+          </TooltipTrigger><TooltipContent side="left">Replay the product tour</TooltipContent></Tooltip>
+          <span aria-hidden className="my-1 h-px w-6 bg-border" />
+          {TOOLS.map(t => (
+            <Tooltip key={t.id}><TooltipTrigger asChild>
+              <Button variant="ghost" size="sm" aria-label={TOOL_TIP[t.id]} aria-pressed={tool === t.id} onClick={() => setTool(cur => (cur === t.id ? null : t.id))}
+                className={cx('size-8 p-0 hover:text-foreground', tool === t.id ? 'bg-muted text-foreground' : 'text-muted-foreground')}><t.icon className="size-[18px]" /></Button>
+            </TooltipTrigger><TooltipContent side="left">{TOOL_TIP[t.id]}</TooltipContent></Tooltip>
+          ))}
         </aside>
       </SidebarProvider>
 
@@ -145,6 +174,7 @@ export default function App() {
       <Spotlight s={s} />
       <ApprovalSheet s={s} />
       <RaviDraft s={s} />
+      {tourEl('app')}
     </TooltipProvider>
   )
 }
@@ -161,7 +191,7 @@ const NAV: { I: typeof House; l: string; p: Page }[] = [
 ]
 const activeCls = 'data-[active=true]:bg-primary/10 data-[active=true]:text-primary data-[active=true]:font-medium'
 
-function AppSidebar({ s, page, onPage, theme, onTheme }: { s: Scenario; page: Page; onPage: (p: Page) => void; theme: string; onTheme: () => void }) {
+function AppSidebar({ s, page, onPage, theme, onTheme, onTour }: { s: Scenario; page: Page; onPage: (p: Page) => void; theme: string; onTheme: () => void; onTour: () => void }) {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="flex-row items-center group-data-[collapsible=icon]:flex-col">
@@ -178,7 +208,7 @@ function AppSidebar({ s, page, onPage, theme, onTheme }: { s: Scenario; page: Pa
         <SidebarTrigger className="size-8 shrink-0 text-muted-foreground" />
       </SidebarHeader>
 
-      <SidebarContent className="[scrollbar-width:thin]">
+      <SidebarContent className="overflow-x-hidden [scrollbar-width:thin]">
         <SidebarGroup className="px-3 py-3 group-data-[collapsible=icon]:px-2">
           <SidebarMenu className="gap-1.5">
             {NAV.map(({ I, l, p }) => {
@@ -199,7 +229,35 @@ function AppSidebar({ s, page, onPage, theme, onTheme }: { s: Scenario; page: Pa
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarGroup>
+        <SidebarGroup className="mt-auto px-3 py-3 group-data-[collapsible=icon]:px-2">
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <SidebarMenuButton data-tour="scenarios" tooltip="Demo scenario" className="h-9 px-2.5 text-[15px] text-muted-foreground data-[state=open]:bg-sidebar-accent [&>svg]:size-[18px]">
+                    <Layers /><span>Demo scenario</span><ChevronsUpDown className="ml-auto size-4!" />
+                  </SidebarMenuButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent side="top" align="start" className="w-72">
+                    <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Prototype · simulated data</DropdownMenuLabel>
+                    <DropdownMenuRadioGroup value={s.variant} onValueChange={v => s.setVariant(v as typeof s.variant)}>
+                      {VARIANTS.map(v => (
+                        <DropdownMenuRadioItem key={v.id} value={v.id} className="items-start">
+                          <div><div className="text-[14px]">{v.label}</div><div className="text-[12.5px] text-muted-foreground">{v.hint}</div></div>
+                        </DropdownMenuRadioItem>
+                      ))}
+                    </DropdownMenuRadioGroup>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onSelect={() => s.setSpeed(s.speed === 1 ? 2 : 1)}><Gauge />Speed: {s.speed}× (switch to {s.speed === 1 ? 2 : 1}×)</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => { s.restart(); onPage('mail') }}><RotateCcw />Restart demo</DropdownMenuItem>
+                    <DropdownMenuItem onSelect={onTour}><CircleHelp />Take the product tour</DropdownMenuItem>
+                  </DropdownMenuContent>
+              </DropdownMenu>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarGroup>
       </SidebarContent>
+      <SidebarSeparator className="mx-3" />
 
       <SidebarFooter>
         <SidebarMenu>
@@ -220,23 +278,6 @@ function AppSidebar({ s, page, onPage, theme, onTheme }: { s: Scenario; page: Pa
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={onTheme}>{theme === 'light' ? <Moon /> : <Sun />}{theme === 'light' ? 'Dark theme' : 'Light theme'}</DropdownMenuItem>
                 <DropdownMenuItem><Settings />Settings</DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger><FlaskConical />Demo scenario</DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent className="w-72">
-                    <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Prototype · simulated data</DropdownMenuLabel>
-                    <DropdownMenuRadioGroup value={s.variant} onValueChange={v => s.setVariant(v as typeof s.variant)}>
-                      {VARIANTS.map(v => (
-                        <DropdownMenuRadioItem key={v.id} value={v.id} className="items-start">
-                          <div><div className="text-[14px]">{v.label}</div><div className="text-[12.5px] text-muted-foreground">{v.hint}</div></div>
-                        </DropdownMenuRadioItem>
-                      ))}
-                    </DropdownMenuRadioGroup>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onSelect={() => s.setSpeed(s.speed === 1 ? 2 : 1)}><Gauge />Speed: {s.speed}× (switch to {s.speed === 1 ? 2 : 1}×)</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => { s.restart(); onPage('mail') }}><RotateCcw />Restart demo</DropdownMenuItem>
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
               </DropdownMenuContent>
             </DropdownMenu>
           </SidebarMenuItem>
@@ -319,7 +360,7 @@ function PageHeader({ s, onBack }: { s: Scenario; onBack: () => void }) {
         </div>
         <div className="mt-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
           <Tabs value={s.view} onValueChange={v => s.setView(v as Scenario['view'])}>
-            <TabsList variant="line" aria-label="Views" className="h-auto gap-5 p-0">
+            <TabsList variant="line" aria-label="Views" data-tour="stages" className="h-auto gap-5 p-0">
               {tabs.map(t => (
                 <TabsTrigger key={t.id} value={t.id} disabled={!t.enabled}
                   className="flex-none rounded-none px-0 pt-1 pb-3 text-sm group-data-[orientation=horizontal]/tabs:after:bottom-[-1px] data-[state=active]:after:bg-primary">
@@ -336,31 +377,20 @@ function PageHeader({ s, onBack }: { s: Scenario; onBack: () => void }) {
 
 // ------------------------------------------------------------------ floating island
 // Always at the bottom of the workspace: where things stand, the views, a few everyday tools,
-// and Terra. Terra's notes rise out of it. (Phones keep the floating Terra mark instead.)
+// and Tera. Tera's notes rise out of it. (Phones keep the floating Tera mark instead.)
 const NEXT: Record<Scenario['stage'], string> = {
-  investigating: 'Terra is checking the sources', findings: 'Next: review the cause, then pick a fix', reopened: 'Next: review what Terra missed',
+  investigating: 'Tera is checking the sources', findings: 'Next: review the cause, then pick a fix', reopened: 'Next: review what Tera missed',
   decision: 'Next: pick a fix and approve it', executing: 'Applying your approved fix', monitoring: 'Watching recovery for 2 hours', resolved: 'Done: the report is ready',
 }
-function Island({ s, page, tool, onTool, onOpenIncident, onTop }: { s: Scenario; page: Page; tool: Tool; onTool: (t: Tool) => void; onOpenIncident: () => void; onTop: () => void }) {
-  const [flash, setFlash] = useState<string | null>(null)
-  useEffect(() => { if (!flash) return; const t = setTimeout(() => setFlash(null), 2200); return () => clearTimeout(t) }, [flash])
+function Island({ s, page, quiet, onOpenIncident, onTop }: { s: Scenario; page: Page; quiet: boolean; onOpenIncident: () => void; onTop: () => void }) {
   const idx = stageIdx(s)
   const done = idx >= STEPS.length
   const onIncident = page === 'incident'
   const open = s.stage !== 'resolved'
   const sep = <span aria-hidden className="mx-0.5 h-6 w-px shrink-0 bg-border" />
-  const toolBtn = (icon: React.ReactNode, label: string, run: () => void, on = false) => (
-    <Tooltip><TooltipTrigger asChild>
-      <Button variant="ghost" size="sm" className={cx('size-8 shrink-0 p-0 hover:text-foreground', on ? 'bg-muted text-foreground' : 'text-muted-foreground')} aria-label={label} aria-pressed={on} onClick={run}>{icon}</Button>
-    </TooltipTrigger><TooltipContent side="top">{label}</TooltipContent></Tooltip>
-  )
   return (
     <>
     <div className="pointer-events-none absolute inset-x-0 bottom-5 z-20 hidden flex-col items-center gap-3 px-4 md:flex">
-      <AnimatePresence>{flash && (
-        <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} role="status"
-          className="rounded-md bg-foreground px-3 py-1.5 text-[13px] text-background shadow-float">{flash}</motion.div>
-      )}</AnimatePresence>
       <div role="toolbar" aria-label="Workspace shortcuts"
         className="pointer-events-auto flex max-w-full items-center gap-1 rounded-xl border bg-popover/90 p-1.5 shadow-float backdrop-blur-xl">
         {/* where things stand */}
@@ -388,30 +418,41 @@ function Island({ s, page, tool, onTool, onOpenIncident, onTop }: { s: Scenario;
           ))}
         </span>}
 
-        {/* everyday tools */}
         {sep}
-        <span className="hidden items-center @xl:flex">
-          {TOOLS.map(t => toolBtn(<t.icon />, { notebook: 'Jupyter notebook, with every query Terra ran', vscode: 'Code editor, on the fraud-model repo', sql: 'SQL editor on Teradata' }[t.id], () => onTool(t.id), tool === t.id))}
-          {toolBtn(<Link2 />, 'Copy link to this page', () => { navigator.clipboard?.writeText(location.href); setFlash('Link copied') })}
-          {sep}
-        </span>
 
-        {/* Terra. Its notes rise out of this button, with a pointer back at it. */}
+        {/* Tera. Its notes rise out of this button, with a pointer back at it. */}
         <span className="relative shrink-0">
-        <div className="absolute bottom-full mb-3.5" style={{ right: 'calc(50% - 44px)' }}><NudgeStack s={s} origin="calc(100% - 44px) 100%" tail={44} /></div>
-        <button onClick={() => s.setPanelOpen(!s.panelOpen)} aria-expanded={s.panelOpen}
-          aria-label={`${s.panelOpen ? 'Close' : 'Ask'} Terra${s.unread ? `, ${s.unread} new` : ''}${s.busy ? `. ${s.busy}` : ''}`}
+        <div className="absolute bottom-full mb-3.5" style={{ right: 'calc(50% - 44px)' }}>{!quiet && <NudgeStack s={s} origin="calc(100% - 44px) 100%" tail={44} />}</div>
+        <button data-tour="ask-tera" onClick={() => s.setPanelOpen(!s.panelOpen)} aria-expanded={s.panelOpen}
+          aria-label={`${s.panelOpen ? 'Close' : 'Ask'} Tera${s.unread ? `, ${s.unread} new` : ''}${s.busy ? `. ${s.busy}` : ''}`}
           className={cx('relative flex h-8 shrink-0 items-center gap-2 overflow-hidden rounded-md px-2.5 text-[13px] whitespace-nowrap focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
             s.panelOpen ? 'bg-muted font-medium text-foreground' : 'text-foreground hover:bg-muted/60')}>
           {s.busy && <span className="shimmer absolute inset-0" />}
           <AgentMark size={18} active={!!s.busy} />
-          <span className="relative max-w-[200px] truncate">{s.busy ? `${s.busy}…` : 'Ask Terra'}</span>
+          <span className="relative max-w-[200px] truncate">{s.busy ? `${s.busy}…` : 'Ask Tera'}</span>
           {s.unread > 0 && !s.panelOpen && <span className="relative grid h-[18px] min-w-[18px] place-items-center rounded-full bg-bad px-1 text-[11px] font-semibold text-white">{s.unread}</span>}
         </button>
         </span>
       </div>
     </div>
     </>
+  )
+}
+
+// ------------------------------------------------------------------ hand-off from the email
+function OpeningScreen() {
+  useEffect(() => { document.title = 'Opening INC-2041 · Model monitoring' }, [])
+  return (
+    <div className="grid h-svh place-items-center bg-background" role="status" aria-live="polite">
+      <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25 }} className="flex flex-col items-center text-center">
+        <PlatformMark size={44} />
+        <div className="mt-4 text-[17px] font-semibold text-foreground">Model monitoring</div>
+        <p className="mt-1 text-[14px] text-muted-foreground">Opening INC-2041 · fraud-score-v4.2</p>
+        <div className="mt-6 h-1 w-48 overflow-hidden rounded-full bg-muted">
+          <motion.div className="h-full rounded-full bg-primary" initial={{ width: '0%' }} animate={{ width: '100%' }} transition={{ duration: 1.3, ease: [0.32, 0.72, 0, 1] }} />
+        </div>
+      </motion.div>
+    </div>
   )
 }
 
@@ -425,7 +466,7 @@ function Situation({ s, tz }: { s: Scenario; tz: TZ }) {
     { k: 'Started', v: s.revealed ? fmt(hourToDate(14.17), tz) : 'Finding…', sub: '55 hours ago, ongoing' },
   ]
   return (
-    <section aria-label="Impact" className="rounded-lg border bg-card shadow-xs">
+    <section aria-label="Impact" data-tour="impact" className="rounded-lg border bg-card shadow-xs">
       <p className="border-b px-5 py-3.5 text-[15px] text-foreground">The model is flagging too many good transactions as fraud. Real fraud is still caught at the normal rate.</p>
       <dl className="grid grid-cols-2 @4xl:grid-cols-4 [&>div]:border-border [&>div:nth-child(n+3)]:border-t @4xl:[&>div:nth-child(n+3)]:border-t-0 [&>div:not(:first-child)]:border-l @max-4xl:[&>div:nth-child(3)]:border-l-0">
         {kpis.map(i => (
@@ -462,7 +503,7 @@ function InvestigationView({ s, tz }: { s: Scenario; tz: TZ }) {
         <Timeline s={s} tz={tz} />
         <DriftChart s={s} />
       </Section>
-      <Section s={s} n="2" title="Reason" sub="Why it happened, and how sure Terra is" state={!s.revealed ? 'working' : blocked ? 'blocked' : s.busy ? 'working' : 'done'}
+      <Section s={s} n="2" title="Reason" sub="Why it happened, and how sure Tera is" state={!s.revealed ? 'working' : blocked ? 'blocked' : s.busy ? 'working' : 'done'}
         spots={['matrix', 'cause-*', 'breakdown']}
         summary={s.revealed ? (
           <ul className="space-y-2 text-[14px]">
@@ -477,7 +518,7 @@ function InvestigationView({ s, tz }: { s: Scenario; tz: TZ }) {
         ) : waiting('Ranking the possible causes…')}>
         <Causes s={s} />
       </Section>
-      <Section s={s} icon={<Eye />} title="Where Terra looked" sub="Anything it couldn’t read lowers its confidence" state={read + unread.length < SOURCE_ORDER.length ? 'working' : 'done'}
+      <Section s={s} icon={<Eye />} title="Where Tera looked" sub="Anything it couldn’t read lowers its confidence" state={read + unread.length < SOURCE_ORDER.length ? 'working' : 'done'}
         spots={['coverage']}
         summary={
           <p className="text-[14px] text-foreground">
@@ -527,7 +568,7 @@ function RaviDraft({ s }: { s: Scenario }) {
       <DialogContent className="sm:max-w-[520px]">
         <DialogHeader>
           <DialogTitle>Ask MLOps to confirm</DialogTitle>
-          <DialogDescription>Drafted by Terra. Nothing is sent until you press Send.</DialogDescription>
+          <DialogDescription>Drafted by Tera. Nothing is sent until you press Send.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3 text-[14px]">
           <div className="flex gap-2 text-muted-foreground"><span className="w-10">To</span><span className="text-foreground">Ravi Menon · #mlops-oncall</span></div>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowUp, Check, CheckCircle2, ChevronDown, Clock3, Eye, Lock, Mic, X, RotateCcw, Square } from 'lucide-react'
+import { ArrowUp, CheckCircle2, CircleCheck, ChevronDown, Clock3, Eye, Lock, Mic, X, RotateCcw, Square } from 'lucide-react'
 import { SOURCES, SOURCE_ORDER, fmt, type TZ } from '../data'
 import { clockDate, type Msg, type Scenario } from '../engine'
 import { EXPAND, AgentMark, Button, SourceIcon, cx } from '../ui'
@@ -10,12 +10,11 @@ import { Marker, MarkerContent, MarkerIcon } from '@/components/ui/marker'
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from '@/components/ui/input-group'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item'
 import { ChatCard } from './ChatCards'
-import { AccessMenu } from './Access'
 import { Spinner } from '@/components/ui/spinner'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 
-// Terra's side panel, built from shadcn's chat primitives:
-// Message + Bubble for what people say, Marker for what Terra did.
+// Tera's side panel, built from shadcn's chat primitives:
+// Message + Bubble for what people say, Marker for what Tera did.
 export function AgentPanel({ s, tz }: { s: Scenario; tz: TZ }) {
   const scroller = useRef<HTMLDivElement>(null)
   const [planOpen, setPlanOpen] = useState(false)
@@ -39,16 +38,16 @@ export function AgentPanel({ s, tz }: { s: Scenario; tz: TZ }) {
   const send = () => { if (text.trim() && !s.busy) { setWelcome(false); s.act('free', text.trim()); setText('') } }
 
   return (
-    <aside className="flex h-full min-h-0 flex-col border-l bg-background" aria-label="Terra, investigation agent">
+    <aside className="flex h-full min-h-0 flex-col border-l bg-background" aria-label="Tera, investigation agent">
       <header className="relative flex h-12 shrink-0 items-center justify-between border-b px-4">
         <div className="flex items-center gap-2.5">
-          <AgentMark size={24} active={!!s.busy} />
+          <AgentMark size={24} active={!!s.busy} live />
           <div className="leading-tight">
-            <div className="text-sm font-semibold">Terra</div><div className="text-[12px] text-muted-foreground">Investigation agent</div>
+            <div className="text-sm font-semibold">Tera</div><div className="text-[12px] text-muted-foreground">Investigation agent</div>
           </div>
         </div>
-        <span className="flex items-center"><AccessMenu />
-        <Button size="sm" variant="ghost" className="size-8 p-0" onClick={() => s.setPanelOpen(false)} aria-label="Close Terra" title="Close"><X /></Button></span>
+        <span className="flex items-center">
+        <Button size="sm" variant="ghost" className="size-8 p-0" onClick={() => s.setPanelOpen(false)} aria-label="Close Tera" title="Close"><X /></Button></span>
       </header>
 
       {welcome ? <Welcome s={s} onStart={() => setWelcome(false)} /> : <>
@@ -74,9 +73,9 @@ export function AgentPanel({ s, tz }: { s: Scenario; tz: TZ }) {
                       </ItemContent>
                       <ItemActions className="relative">
                         {st === 'running' && <Spinner className="size-3.5 text-agent" />}
-                        {st === 'done' && <CheckCircle2 className="size-3.5 text-ok" />}
-                        {st === 'timeout' && <Clock3 className="size-3.5 text-warn" />}
-                        {st === 'denied' && <Lock className="size-3.5 text-warn" />}
+                        {st === 'done' && <CheckCircle2 className="size-3.5 shrink-0 text-ok" />}
+                        {st === 'timeout' && <Clock3 className="size-3.5 shrink-0 text-warn" />}
+                        {st === 'denied' && <Lock className="size-3.5 shrink-0 text-warn" />}
                       </ItemActions>
                     </Item>
                   )
@@ -114,7 +113,7 @@ export function AgentPanel({ s, tz }: { s: Scenario; tz: TZ }) {
           </div>
         )}
         <InputGroup>
-          <InputGroupTextarea value={text} onChange={e => setText(e.target.value)} rows={1} placeholder="Ask a question or tell it what you know…" aria-label="Message Terra"
+          <InputGroupTextarea value={text} onChange={e => setText(e.target.value)} rows={1} placeholder="Ask a question or tell it what you know…" aria-label="Message Tera"
             className="max-h-32 min-h-10 text-sm"
             onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} />
           <InputGroupAddon align="block-end" className="justify-between">
@@ -142,8 +141,8 @@ function Welcome({ s, onStart }: { s: Scenario; onStart: () => void }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-10">
       <div className="flex flex-col items-center text-center">
-        <AgentMark size={44} active={!!s.busy} />
-        <h2 className="mt-5 text-[20px] font-semibold tracking-tight">Hi Maya, I’m Terra</h2>
+        <AgentMark size={44} active={!!s.busy} live />
+        <h2 className="mt-5 text-[20px] font-semibold tracking-tight">Hi Maya, I’m Tera</h2>
         <p className="mt-2 max-w-[300px] text-[14px] leading-relaxed text-muted-foreground">I watch your models, investigate problems inside Teradata and suggest fixes. I only read data until you approve a change.</p>
       </div>
 
@@ -175,13 +174,13 @@ function Welcome({ s, onStart }: { s: Scenario; onStart: () => void }) {
 function FeedItem({ m, tz, s, live }: { m: Msg; tz: TZ; s: Scenario; live: boolean }) {
   const time = fmt(clockDate(m.at), tz, false)
 
-  // What Terra did: a quiet step line, not a message.
+  // What Tera did: a quiet step line, not a message.
   if (m.kind === 'action') {
     return (
       <motion.div initial={{ opacity: 0, x: -4 }} animate={{ opacity: 1, x: 0 }}>
         <Marker className="items-start text-xs">
-          <MarkerIcon className={cx('mt-px grid size-4 place-items-center rounded-full', m.tone === 'warn' ? 'bg-warn-soft' : 'bg-muted')}>
-            {m.tone === 'warn' ? <RotateCcw className="size-2.5 text-warn" aria-label="Corrected" /> : <Check className="size-2.5 text-muted-foreground" />}
+          <MarkerIcon className="mt-px grid size-4 place-items-center">
+            {m.tone === 'warn' ? <RotateCcw className="size-3.5 text-warn" strokeWidth={2} aria-label="Corrected" /> : <CircleCheck className="size-3.5 text-muted-foreground" strokeWidth={1.75} />}
           </MarkerIcon>
           <MarkerContent className="flex-1 leading-snug">{m.text}</MarkerContent>
           {m.spot && <button onClick={() => s.act('show', m.spot)} className="flex shrink-0 items-center gap-1 text-[12px] font-medium text-primary hover:underline"><Eye className="size-3" />Show</button>}
@@ -219,7 +218,7 @@ function FeedItem({ m, tz, s, live }: { m: Msg; tz: TZ; s: Scenario; live: boole
             : <AgentMark size={24} />}
         </MessageAvatar>
         <MessageContent className="gap-2">
-          <MessageHeader className="px-0">{isRavi ? 'Ravi Menon · MLOps' : 'Terra'} · {time}</MessageHeader>
+          <MessageHeader className="px-0">{isRavi ? 'Ravi Menon · MLOps' : 'Tera'} · {time}</MessageHeader>
           <Bubble variant={isRavi ? 'muted' : 'outline'} className="max-w-full">
             <BubbleContent className={cx('w-full rounded-lg px-3.5 py-3 text-[14px] shadow-xs',
               tone === 'warn' && 'border-l-2 border-l-warn', tone === 'bad' && 'border-l-2 border-l-bad', tone === 'ok' && 'border-l-2 border-l-ok')}>

@@ -6,9 +6,9 @@ import type { Scenario } from '../engine'
 import { DriftBars } from './charts'
 import { Button, Card, CardHeader, EXPAND, Pill, cx } from '../ui'
 
-// ------------------------------------------------------------------ collapsible section (Recognize / Reason / Where Terra looked)
+// ------------------------------------------------------------------ collapsible section (Recognize / Reason / Where Tera looked)
 // Collapsed, it shows only the few facts that matter; open it for the full evidence.
-// It opens by itself when Terra points at something inside it.
+// It opens by itself when Tera points at something inside it.
 export function Section({ n, icon, title, sub, state, summary, spots, s, children }: {
   n?: string; icon?: ReactNode; title: string; sub: string; state: 'waiting' | 'working' | 'done' | 'blocked'
   summary: ReactNode; spots: string[]; s: Scenario; children: ReactNode
@@ -25,7 +25,7 @@ export function Section({ n, icon, title, sub, state, summary, spots, s, childre
   const id = `sec-${title.replace(/\W+/g, '-').toLowerCase()}`
   return (
     // Collapsed, the whole card is one target and highlights as one; open, only the header does.
-    <section className={cx('overflow-hidden rounded-lg border bg-card shadow-xs transition-colors', !open && 'hover:bg-muted/40')} aria-label={title}>
+    <section data-tour={id} className={cx('overflow-hidden rounded-lg border bg-card shadow-xs transition-colors', !open && 'hover:bg-muted/40')} aria-label={title}>
       <button onClick={() => setOpen(o => !o)} aria-expanded={open} aria-controls={id}
         className={cx('flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition-colors', open && 'hover:bg-muted/40')}>
         <span className="flex min-w-0 items-start gap-3">
@@ -75,21 +75,42 @@ export function RecommendCard({ s }: { s: Scenario }) {
   const blocked = (s.variant === 'low' || s.variant === 'conflict') && !s.flags.unblocked
   const top = [...s.causes].sort((a, b) => b.confidence - a.confidence)[0]
   const opt = s.flags.round === 2 ? { title: 'Remove the hidden threshold setting', precision: 90.4 } : OPTIONS[0]
+  const planned = s.variant === 'intended' && s.flags.round === 1
   return (
-    <div data-spot="recommend">
+    <div data-spot="recommend" data-tour="recommend">
       <Card className={cx('relative', s.revealed && !blocked && 'agent-border')}>
         <div className="relative flex flex-col gap-4 px-6 py-5 @3xl:flex-row @3xl:items-center @3xl:justify-between @3xl:gap-8">
           {!s.revealed ? (
-            <p className="text-[14px] text-muted-foreground">The recommended action appears here once Terra has ranked the causes.</p>
+            <p className="text-[14px] text-muted-foreground">The recommended action appears here once Tera has ranked the causes.</p>
           ) : blocked ? (
             <>
               <div>
                 <div className="flex items-center gap-2 text-[13.5px] font-medium text-warn"><Clock3 size={14} />Not recommending a fix yet</div>
-                <p className="mt-1 max-w-[62ch] text-[15px] text-ink2">{s.variant === 'low' ? 'Terra isn’t sure enough to suggest a production change. One more check would settle it.' : 'Two causes are equally likely. One check on the affected merchants tells them apart.'}</p>
+                <p className="mt-1 max-w-[62ch] text-[15px] text-ink2">{s.variant === 'low' ? 'Tera isn’t sure enough to suggest a production change. One more check would settle it.' : 'Two causes are equally likely. One check on the affected merchants tells them apart.'}</p>
               </div>
               <Button variant="primary" onClick={() => s.act(s.variant === 'low' ? 'retry' : 'segment')} disabled={!!s.busy}>
                 {s.variant === 'low' ? 'Check pipeline logs again' : 'Check which merchants'}
               </Button>
+            </>
+          ) : planned ? (
+            <>
+              <div className="min-w-0 flex-1">
+                <div className="text-[13px] font-medium text-agent">Recommended action</div>
+                <div className="mt-1 text-[20px] leading-snug font-semibold tracking-tight">No fix needed: this drop was planned</div>
+                <p className="mt-1.5 text-[14px] text-muted-foreground">The pipeline update was a planned migration, approved in change <span className="text-ink2">CHG-3318</span> · {top?.confidence}% sure</p>
+              </div>
+              <div className="flex shrink-0 items-center gap-6 @3xl:border-l @3xl:pl-8">
+                <div>
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-[28px] leading-none font-semibold tracking-tight text-foreground tabular-nums">82–84%</span>
+                    <span className="text-[14px] text-muted-foreground">planned</span>
+                  </div>
+                  <div className="mt-1.5 text-[13px] text-muted-foreground">Expected until v4.3 ships Wed · today 83.0%</div>
+                </div>
+              </div>
+              <div className="flex shrink-0 flex-wrap items-center gap-3">
+                <Button variant="primary" onClick={() => s.act('options')} disabled={!!s.busy || s.stage !== 'findings'}>See options</Button>
+              </div>
             </>
           ) : (
             <>
@@ -108,6 +129,7 @@ export function RecommendCard({ s }: { s: Scenario }) {
                 </div>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-3">
+                {s.flags.round === 1 && !s.flags.expected && <Button onClick={() => s.act('expected')} disabled={!!s.busy || s.stage !== 'findings'}>This was expected</Button>}
                 <Button variant="primary" onClick={() => s.act('options')} disabled={!!s.busy || s.stage !== 'findings'}>See fix options</Button>
               </div>
             </>

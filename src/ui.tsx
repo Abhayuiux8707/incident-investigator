@@ -100,8 +100,8 @@ export function useWidth<T extends HTMLElement>() {
   return [ref, w] as const
 }
 
-// Terra's mark: the Teradata "t." in ink. Now and then (constantly while Terra works) the dot pops into a
-// violet AI sparkle, swings round the t along the other diagonal, and settles back as an ink dot.
+// Tera's mark: the Teradata "t." in ink. Still by default; only `live` marks (large enough to see it) animate.
+// While Tera works the dot pops into a violet AI sparkle, swings round the t, and settles back as an ink dot.
 const T_PATH = 'M5.2 2.5h4.1v4.6h5v3.7h-5v5.4c0 .8.4 1.2 1.2 1.2h3.6v3.6H9.3c-2.7 0-4.1-1.4-4.1-4.1z'
 const T_DOT = 'M18.70 16.70C19.91 16.70 20.90 17.69 20.90 18.90C20.90 20.11 19.91 21.10 18.70 21.10C17.49 21.10 16.50 20.11 16.50 18.90C16.50 17.69 17.49 16.70 18.70 16.70Z'
 const T_STAR = 'M18.70 15.50C19.18 18.42 19.18 18.42 22.10 18.90C19.18 19.38 19.18 19.38 18.70 22.30C18.22 19.38 18.22 19.38 15.30 18.90C18.22 18.42 18.22 18.42 18.70 15.50Z'
@@ -112,13 +112,13 @@ const ORBIT_S = [1, 1.5, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 1.1, 
 const ORBIT_D = ORBIT_T.map((_, i) => (i === 0 || i === ORBIT_T.length - 1 ? T_DOT : T_STAR))
 const ON = ORBIT_T.map((_, i) => (i === 0 || i === ORBIT_T.length - 1 ? 0 : 1))
 const OFF = ON.map(v => 1 - v)
-export function AgentMark({ size = 22, active = false, className }: { size?: number; active?: boolean; className?: string }) {
+export function AgentMark({ size = 22, active = false, live = false, className }: { size?: number; active?: boolean; live?: boolean; className?: string }) {
   const still = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const loop = { duration: active ? 2.2 : 2.6, ease: 'easeInOut' as const, times: ORBIT_T, repeat: Infinity, repeatDelay: active ? 0.25 : 6 }
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} className={cn('shrink-0 overflow-visible text-foreground', className)} aria-hidden fill="currentColor">
       <path d={T_PATH} />
-      {still ? <path d={T_DOT} /> : (
+      {still || !live ? <path d={T_DOT} /> : (
         <motion.g key={active ? 'busy' : 'idle'} style={{ transformBox: 'fill-box', transformOrigin: '50% 50%' }}
           initial={{ x: 0, y: 0, rotate: 0, scale: 1 }}
           animate={{ x: ORBIT_X, y: ORBIT_Y, rotate: ORBIT_T.map(t => t * 540), scale: ORBIT_S }} transition={loop}>
@@ -148,10 +148,22 @@ export function Expand({ open, children, className }: { open: boolean; children:
   )
 }
 
-// The monitoring platform's mark: a plain "M" tile.
+// The monitoring platform's mark: a hexagonal network, like a molecule of data, in ink. Spokes of different
+// lengths and nodes of different sizes keep it from looking static.
 export function PlatformMark({ size = 32, className }: { size?: number; className?: string }) {
   return (
-    <span className={cn('grid shrink-0 place-items-center rounded-md bg-foreground font-bold text-background', className)}
-      style={{ width: size, height: size, fontSize: size * 0.44 }} aria-hidden>M</span>
+    <span className={cn('grid shrink-0 place-items-center text-foreground', className)} style={{ width: size, height: size }} aria-hidden>
+      <svg viewBox="0 0 32 32" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M22 16l-3 5.2h-6L10 16l3-5.2h6Z" />
+        <path d="M13 10.8l6 10.4" strokeOpacity="0.4" />
+        <path d="M19 10.8l3.4-5.4M22 16l5.2 1.3M13 21.2l-3 5M10 16l-4.2-1.4" />
+        <circle cx="23.6" cy="4.2" r="3" fill="currentColor" stroke="none" />
+        <circle cx="28.6" cy="17.7" r="1.9" fill="currentColor" stroke="none" />
+        <circle cx="9.1" cy="27.6" r="2.5" fill="currentColor" stroke="none" />
+        <circle cx="3.9" cy="13.8" r="2" fill="none" />
+        <circle cx="13" cy="10.8" r="1.4" fill="currentColor" stroke="none" />
+        <circle cx="19" cy="21.2" r="1.4" fill="currentColor" stroke="none" />
+      </svg>
+    </span>
   )
 }
