@@ -26,7 +26,7 @@ export type Msg = {
   at: number // clock minutes
 }
 export type Nudge = { id: number; title: string; body?: string; tone: Msg['tone']; actions: MsgAction[]; spot?: SpotId }
-export type AuditEntry = { id: number; at: number; actor: 'Agent' | 'Maya' | 'System' | 'Ravi'; text: string; kind: 'read' | 'decision' | 'write' | 'note' }
+export type AuditEntry = { id: number; at: number; actor: 'Agent' | 'Maya' | 'System' | 'Ravi'; text: string; kind: 'read' | 'decision' | 'write' | 'note'; detail?: string; spot?: SpotId }
 export type ExecStep = { label: string; state: 'pending' | 'running' | 'done' }
 export type Spot = { id: SpotId; note: string; step?: string; n: number }
 
@@ -75,7 +75,8 @@ export function useScenario() {
   const panelRef = useRef(panelOpen); panelRef.current = panelOpen
 
   const later = useCallback((ms: number, fn: () => void) => {
-    timers.current.push(window.setTimeout(fn, ms / speedRef.current))
+    const id = window.setTimeout(() => { timers.current = timers.current.filter(t => t !== id); fn() }, ms / speedRef.current)
+    timers.current.push(id)
   }, [])
   const tick = (min = 1) => { clockRef.current += min; setClock(clockRef.current) }
 
@@ -103,8 +104,8 @@ export function useScenario() {
   // A short note from Tera that isn't part of the investigation (used when the guide hands back).
   const greet = useCallback((title: string, body?: string) => setNudge({ id: Date.now(), tone: 'default', title, body, actions: [] }), [])
   const did = useCallback((text: string, spotId?: SpotId) => say({ role: 'agent', kind: 'action', text, spot: spotId }), [say])
-  const log = useCallback((actor: AuditEntry['actor'], text: string, kind: AuditEntry['kind'] = 'note') => {
-    setAudit(a => [...a, { id: ids.current++, at: clockRef.current, actor, text, kind }])
+  const log = useCallback((actor: AuditEntry['actor'], text: string, kind: AuditEntry['kind'] = 'note', more: { detail?: string; spot?: SpotId } = {}) => {
+    setAudit(a => [...a, { id: ids.current++, at: clockRef.current, actor, text, kind, ...more }])
   }, [])
 
   // ------------------------------------------------------------------ spotlight
@@ -197,11 +198,12 @@ export function useScenario() {
       if (id === 'featureStore') later(ms * 0.85, () => {
         // An honest self-correction: the first call failed, it checked the syntax and ran it again.
         say({ role: 'agent', kind: 'action', tone: 'warn', text: 'My first feature store query used a wrong argument name. I looked up the syntax and ran it again.' })
-        log('Agent', 'TD_CategoricalSummary failed (wrong argument name); checked the syntax and re-ran it', 'read')
+        log('Agent', 'TD_CategoricalSummary failed (wrong argument name); checked the syntax and re-ran it', 'read', { detail: 'The first query used an argument name the function doesn’t accept. Tera looked up the syntax and ran it again; the result is the one it used.', spot: 'drift' })
       })
       later(ms, () => {
         setSources(s => ({ ...s, [id]: status }))
-        log('Agent', status === 'done' ? `Read ${SOURCES[id].name}: ${SOURCES[id].result}` : status === 'timeout' ? `${SOURCES[id].name} didn’t respond within 30 s` : `${SOURCES[id].name}: no access`, 'read')
+        log('Agent', status === 'done' ? `Read ${SOURCES[id].name}: ${SOURCES[id].result}` : status === 'timeout' ? `${SOURCES[id].name} didn’t respond within 30 s` : `${SOURCES[id].name}: no access`, 'read',
+          { detail: `Asked: ${SOURCES[id].query}.`, spot: SOURCE_SPOT[id] })
         did(status === 'done' ? `Checked ${SOURCES[id].name}: ${SOURCES[id].result}` : status === 'timeout' ? `${SOURCES[id].name} didn’t respond, so it’s left out` : `No access to the ${SOURCES[id].name.toLowerCase()}, so it’s left out`,
           id === 'featureStore' ? 'drift' : undefined)
       })
@@ -248,7 +250,7 @@ export function useScenario() {
           actions: [{ id: 'options', label: 'See fix options', primary: true }, { id: 'expected', label: 'This was expected' }, { id: 'challenge-menu', label: 'I disagree' }, { id: 'context', label: 'Add what I know' }],
           nudgeActions: [{ ...walk, primary: true }, { id: 'options', label: 'See fix options' }] })
       }
-      log('Agent', v === 'intended' ? 'Finding: planned change CHG-3318, 88%. No fix recommended' : v === 'low' ? 'Finding: pipeline change, 46% (unverified)' : v === 'conflict' ? 'Finding: conflicting evidence (44% / 41%)' : 'Finding: pipeline change, 72%', 'note')
+      log('Agent', v === 'intended' ? 'Finding: planned change CHG-3318, 88%. No fix recommended' : v === 'low' ? 'Finding: pipeline change, 46% (unverified)' : v === 'conflict' ? 'Finding: conflicting evidence (44% / 41%)' : 'Finding: pipeline change, 72%', 'note', { spot: 'matrix' })
     })
   }, [later, log, say, did])
 
@@ -289,7 +291,7 @@ export function useScenario() {
         tick(2)
         setSources(s => ({ ...s, pipelineLogs: 'done' })); setBusy(null)
         setFlags(x => ({ ...x, unblocked: true }))
-        log('Agent', `Read Pipeline Logs (retry): ${SOURCES.pipelineLogs.result}`, 'read')
+        log('Agent', `Read Pipeline Logs (retry): ${SOURCES.pipelineLogs.result}`, 'read', { detail: `Asked: ${SOURCES.pipelineLogs.query}.`, spot: 'cause-pipeline' })
         did(`Checked ${SOURCES.pipelineLogs.name}: ${SOURCES.pipelineLogs.result}`, 'cause-pipeline')
         say({ role: 'agent', tone: 'ok', headline: 'The logs confirm it: I’m now 72% sure', text: 'The pipeline update at 02:00 couldn’t recognise 14,203 merchant codes. That moves me from 46% to 72% sure it’s the cause.',
           bullets: [{ t: 'See how each piece of evidence changed my confidence', spot: 'breakdown' }],
@@ -302,7 +304,7 @@ export function useScenario() {
       setBusy('Splitting the affected transactions by merchant group')
       later(2200, () => {
         tick(2); setBusy(null); setFlags(x => ({ ...x, unblocked: true }))
-        log('Agent', 'Merchant check: 18% of affected transactions come from promotion merchants', 'read')
+        log('Agent', 'Merchant check: 18% of affected transactions come from promotion merchants', 'read', { spot: 'breakdown' })
         did('Split 412k affected transactions by merchant group', 'matrix')
         say({ role: 'agent', tone: 'ok', headline: 'It’s mainly the pipeline update (72%)', text: 'Only 18% of the affected transactions come from the new promotion merchants. Most are long-standing merchants whose codes changed in the update. So the pipeline update is the main cause, and the promotion is a small factor.',
           actions: [{ id: 'options', label: 'See fix options', primary: true }, { id: 'challenge-menu', label: 'I disagree' }, { id: 'context', label: 'Add what I know' }] })
@@ -321,7 +323,7 @@ export function useScenario() {
         setSources(s => ({ ...s, infraLog: v === 'partial' ? 'denied' : 'done', monitoring: 'done' }))
         setBusy(null)
         setFlags(x => ({ ...x, challenged: true }))
-        log('Agent', 'Re-checked the server upgrade at the owner’s request', 'read')
+        log('Agent', 'Re-checked the server upgrade at the owner’s request', 'read', { spot: 'cause-infra' })
         if (v === 'partial') {
           say({ role: 'agent', tone: 'warn', headline: 'I can’t rule out the server upgrade', text: 'I don’t have access to the server change log, so I can’t check it directly.', bulletsLabel: 'What I could check', bullets: [
             { t: 'Server response time stayed flat (41 ms vs 40 ms normally), and errors didn’t change.', spot: 'latency' },
@@ -362,7 +364,7 @@ export function useScenario() {
       later(2000, () => {
         tick(2); setBusy(null)
         setFlags(x => ({ ...x, expected: true }))
-        log('Agent', 'Read change CHG-3291 (merchant_features_daily v3.9): expects ≥99% code coverage and no precision impact', 'read')
+        log('Agent', 'Read change CHG-3291 (merchant_features_daily v3.9): expects ≥99% code coverage and no precision impact', 'read', { spot: 'cause-pipeline' })
         did('Read change record CHG-3291 for the v3.9 update', 'cause-pipeline')
         say({ role: 'agent', tone: 'warn', headline: 'The update was planned, but this drop wasn’t', text: 'I found the plan for the v3.9 update (change CHG-3291). It expected at least 99% of merchant codes to map, and no change to precision. Only 69.1% mapped, so this drop is a side effect nobody signed off.',
           bullets: [{ t: 'See the update’s log', spot: 'cause-pipeline' }, 'If there’s a separate plan that accepted this drop, add it and I’ll close the incident as expected.'],
@@ -403,7 +405,7 @@ export function useScenario() {
           { t: 'See how your input changed my confidence', spot: 'breakdown' },
           'I’ve added a follow-up to connect the business calendar, so I can see events like this next time.'],
           actions: [{ id: 'options', label: 'See fix options', primary: true }, ...(!f.challenged ? [{ id: 'challenge-menu', label: 'I disagree' }] : [])] })
-        log('Agent', 'Re-ranked: pipeline update 78%, promotion 15%', 'note')
+        log('Agent', 'Re-ranked: pipeline update 78%, promotion 15%', 'note', { spot: 'matrix' })
         show('cause-pipeline')
       })
       return
@@ -418,7 +420,7 @@ export function useScenario() {
       } else {
         say({ role: 'agent', text: 'Removing the hidden threshold setting should bring precision back to about 90.4%. The pipeline undo stays in place.' })
       }
-      log('Agent', 'Tested fix options by replaying recorded traffic', 'read')
+      log('Agent', 'Tested fix options by replaying recorded traffic', 'read', { detail: 'Replayed the last 56 hours of real transactions against each fix, inside Teradata, to estimate precision and fraud caught before anything changes.' })
       return
     }
     if (id === 'approve-request') { setApprovalOpen(true); return }
@@ -446,7 +448,7 @@ export function useScenario() {
         setBusy(null)
         setFlags(x => ({ ...x, reopened: true, round: 2 }))
         setStage('findings')
-        log('Agent', 'Read scoring service settings rev 214: threshold override set to 0.68', 'read')
+        log('Agent', 'Read scoring service settings rev 214: threshold override set to 0.68', 'read', { spot: 'cause-threshold' })
         say({ role: 'agent', tone: 'warn', headline: 'I found something I missed', text: 'The server upgrade at 01:45 also added a setting that lowered the decision threshold from 0.72 to 0.68.', bulletsLabel: 'What I got wrong', bullets: [
           { t: 'I assumed the threshold hadn’t changed because the model registry showed 0.72. The registry doesn’t track this kind of setting.', spot: 'cause-threshold' },
           { t: 'I checked the server’s speed and errors, but not its settings.', spot: 'latency' },
@@ -535,14 +537,40 @@ export function useScenario() {
     })
   }
 
+  // ------------------------------------------------------------------ survive a refresh
+  // Whenever Tera is between steps (nothing scheduled, nothing in progress), keep a copy for this tab,
+  // so a refresh lands back where you were. Mid-step, the last settled copy stands.
+  useEffect(() => {
+    if (busy || timers.current.length) return
+    sessionStorage.setItem(SAVE_KEY, JSON.stringify({ variant, stage, view, sources, revealed, flags, feed, audit, clock, chosen, approved, exec, recovery, unread, ids: ids.current }))
+  }, [variant, stage, view, sources, revealed, flags, feed, audit, clock, chosen, approved, exec, recovery, unread, busy])
+  const resume = useCallback(() => {
+    const raw = sessionStorage.getItem(SAVE_KEY)
+    if (!raw) return false
+    try {
+      const d = JSON.parse(raw)
+      // Drop the fresh run that started on load; the saved state replaces it.
+      timers.current.forEach(clearTimeout); timers.current = []
+      setBusy(null); setNudge(null)
+      setVariantState(d.variant); variantRef.current = d.variant
+      setStage(d.stage); setView(d.view); setSources(d.sources); setRevealed(d.revealed); setFlags(d.flags); flagsRef.current = d.flags
+      setFeed(d.feed); setAudit(d.audit); setClock(d.clock); clockRef.current = d.clock
+      setChosen(d.chosen); setApproved(d.approved); setExec(d.exec); setRecovery(d.recovery); setUnread(d.unread); ids.current = d.ids
+      return true
+    } catch { return false }
+  }, [])
+
   return {
-    variant, setVariant, speed, setSpeed, restart,
+    variant, setVariant, speed, setSpeed, restart, resume,
     stage, view, setView, sources, revealed, flags, causes, feed, busy, audit, clock,
     options, recommended, chosen, setChosen, approvalOpen, approved, exec, recovery,
     focusCause, setFocusCause, highlight, setHighlight, act,
     panelOpen, setPanelOpen, nudge, dismissNudge, greet, unread, spot, focus, overlay, setOverlay, touring, tourNext, tourBack, clearSpot, show,
   }
 }
+
+export const SAVE_KEY = 'mm-scenario'
+const SOURCE_SPOT: Record<SourceId, SpotId> = { monitoring: 'onset-gap', featureStore: 'drift', pipelineLogs: 'cause-pipeline', registry: 'cause-threshold', infraLog: 'cause-infra' }
 
 function allSources(s: SourceStatus): Record<SourceId, SourceStatus> {
   return { monitoring: s, featureStore: s, pipelineLogs: s, registry: s, infraLog: s }

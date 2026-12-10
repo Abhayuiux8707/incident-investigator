@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronLeft, Eye, Loader2, CircleHelp, ScrollText, ShieldCheck, Bell, Boxes, ChevronsUpDown, Layers, Gauge, House, Moon, RotateCcw, Send, Settings, Sun } from 'lucide-react'
-import { useScenario, type Scenario } from './engine'
+import { useScenario, SAVE_KEY, type Scenario } from './engine'
 import { BASE_RECALL, OTHER_INCIDENTS, SOURCE_ORDER, VARIANTS, fmt, hourToDate, type TZ } from './data'
 import { Timeline } from './components/Timeline'
 import { Causes, Coverage } from './components/Causes'
@@ -15,7 +15,9 @@ import { Spotlight } from './components/Spotlight'
 import { ToolDock, TOOLS, type ToolId } from './components/ToolDock'
 import { HomePage, IncidentsPage } from './components/Home'
 import { MailScreen } from './components/Mail'
-import { ProductTour } from './components/ProductTour'
+import { ProductTour, TOUR } from './components/ProductTour'
+
+const APP_KEY = 'mm-app'
 import { DriftChart, RecommendCard, Section } from './components/Reasoning'
 import { AgentMark, Button, Pill, PlatformMark, SOURCE_LABEL, cx, useMedia } from './ui'
 import { useTheme } from './theme'
@@ -57,10 +59,17 @@ export default function App() {
   // Maya lands on Home, where alerts are listed. Anything Tera points at
   // (a walkthrough step, a fix option, an approval) takes her into the incident.
   // The story starts in Maya's inbox on Monday morning; the alert email's button opens the incident.
-  const [page, setPage] = useState<Page>('mail')
+  // A refresh keeps you where you were (this tab only); Restart prototype goes back to the inbox and the guide.
+  const [saved] = useState(() => { try { return JSON.parse(sessionStorage.getItem(APP_KEY) ?? 'null') as { page: Page; tour: number | null } | null } catch { return null } })
+  const [page, setPage] = useState<Page>(saved?.page ?? 'mail')
   const [opening, setOpening] = useState(false)
-  // The guide starts on every load, from the Gmail page. Help replays it.
-  const [tour, setTour] = useState<number | null>(0)
+  // The guide runs on a fresh start. Mid-guide in the console, a refresh picks it up at the same step.
+  const [tour, setTour] = useState<number | null>(!saved ? 0 : saved.tour !== null && saved.page !== 'mail' && TOUR[saved.tour]?.page === 'app' ? saved.tour : saved.page === 'mail' && saved.tour !== null ? 0 : null)
+  useEffect(() => { if (saved && saved.page !== 'mail') s.resume() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { sessionStorage.setItem(APP_KEY, JSON.stringify({ page, tour })) }, [page, tour])
+  const restartPrototype = () => {
+    sessionStorage.removeItem(SAVE_KEY); s.restart(); setTool(null); setPage('mail'); setTour(0)
+  }
   // Ending the guide sends Tera home to Ask Tera, where it says it's there when needed.
   const greetRef = useRef(false)
   const sayHome = () => s.greet('I’m right here whenever you need me')
@@ -91,7 +100,7 @@ export default function App() {
   return (
     <TooltipProvider delayDuration={300}>
       <SidebarProvider open={navOpen} onOpenChange={setNavOpen} className="h-svh overflow-hidden" style={{ '--sidebar-width': '16rem' } as React.CSSProperties}>
-        <AppSidebar s={s} page={page} onPage={setPage} theme={theme} onTheme={toggleTheme} onTour={startTour} />
+        <AppSidebar s={s} page={page} onPage={setPage} theme={theme} onTheme={toggleTheme} onRestart={restartPrototype} />
         <SidebarInset className="@container min-w-0 overflow-hidden">
           <SiteHeader page={page} onPage={setPage} past={preview} />
           <div className="relative flex min-h-0 flex-1">
@@ -191,7 +200,7 @@ const NAV: { I: typeof House; l: string; p: Page }[] = [
 ]
 const activeCls = 'data-[active=true]:bg-primary/10 data-[active=true]:text-primary data-[active=true]:font-medium'
 
-function AppSidebar({ s, page, onPage, theme, onTheme, onTour }: { s: Scenario; page: Page; onPage: (p: Page) => void; theme: string; onTheme: () => void; onTour: () => void }) {
+function AppSidebar({ s, page, onPage, theme, onTheme, onRestart }: { s: Scenario; page: Page; onPage: (p: Page) => void; theme: string; onTheme: () => void; onRestart: () => void }) {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="flex-row items-center group-data-[collapsible=icon]:flex-col">
@@ -249,15 +258,18 @@ function AppSidebar({ s, page, onPage, theme, onTheme, onTour }: { s: Scenario; 
                     </DropdownMenuRadioGroup>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onSelect={() => s.setSpeed(s.speed === 1 ? 2 : 1)}><Gauge />Speed: {s.speed}× (switch to {s.speed === 1 ? 2 : 1}×)</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => { s.restart(); onPage('mail') }}><RotateCcw />Restart demo</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={onTour}><CircleHelp />Take the product tour</DropdownMenuItem>
                   </DropdownMenuContent>
               </DropdownMenu>
+            </SidebarMenuItem>
+            <SidebarMenuItem>
+              <SidebarMenuButton tooltip="Restart prototype" onClick={onRestart} className="h-9 px-2.5 text-[15px] text-muted-foreground [&>svg]:size-[18px]">
+                <RotateCcw /><span>Restart prototype</span>
+              </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarSeparator className="mx-3" />
+      <SidebarSeparator className="mx-3 data-[orientation=horizontal]:w-auto" />
 
       <SidebarFooter>
         <SidebarMenu>
@@ -506,9 +518,10 @@ function InvestigationView({ s, tz }: { s: Scenario; tz: TZ }) {
       <Section s={s} n="2" title="Reason" sub="Why it happened, and how sure Tera is" state={!s.revealed ? 'working' : blocked ? 'blocked' : s.busy ? 'working' : 'done'}
         spots={['matrix', 'cause-*', 'breakdown']}
         summary={s.revealed ? (
-          <ul className="space-y-2 text-[14px]">
+          // One shared grid, sized to the longest cause, so the bars sit right after the text on any width.
+          <ul className="grid w-fit max-w-full grid-cols-[minmax(0,max-content)_80px_auto] items-center gap-x-4 gap-y-2 text-[14px]">
             {top.map(c => (
-              <li key={c.id} className="grid max-w-[640px] grid-cols-[minmax(0,1fr)_80px_36px] items-center gap-3">
+              <li key={c.id} className="contents">
                 <span className="truncate text-foreground">{c.title}</span>
                 <span className="h-1.5 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-primary" style={{ width: `${c.confidence}%` }} /></span>
                 <span className="text-right tabular-nums text-muted-foreground">{c.confidence}%</span>

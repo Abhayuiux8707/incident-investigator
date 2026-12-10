@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Activity, AlertOctagon, CalendarClock, CheckCircle2, Circle, Copy, Database, Download, FileText, ListChecks, Loader2, RotateCcw, ScrollText, Clock3, UserCheck } from 'lucide-react'
+import { Fragment, useState } from 'react'
+import { Activity, AlertOctagon, CalendarClock, CheckCircle2, Circle, Copy, Database, Download, FileText, ListChecks, Loader2, RotateCcw, ScrollText, Clock3, UserCheck, ChevronRight, Eye } from 'lucide-react'
 import { fmt, SCHEDULED_CHECK, SOURCE_ORDER, type TZ } from '../data'
 import { clockDate, type Scenario } from '../engine'
 import { RecoveryArea } from './charts'
@@ -178,12 +178,21 @@ function FollowUp({ who, what, tag }: { who: string; what: string; tag: string }
 }
 
 const KIND_LABEL = { read: 'Read', decision: 'Decision', write: 'Change', note: 'Note' } as const
+// What each type of entry means, shown when a row is opened.
+const KIND_MEANS = {
+  read: 'Read-only. Ran inside Teradata; no data was copied out and nothing was changed.',
+  decision: 'A decision by a person. Tera acts on a change only after an approval like this.',
+  write: 'A change in production, made only after your approval. It can be undone from the incident.',
+  note: 'Recorded for the timeline. Nothing was read or changed.',
+} as const
 export function AuditTable({ s, tz, compact }: { s: Scenario; tz: TZ; compact?: boolean }) {
+  const [open, setOpen] = useState<number | null>(null)
   const list = (
     <div className={cx(!compact && 'px-3 pb-3')}>
       <Table className="text-[14px]">
         <TableHeader>
           <TableRow className="hover:bg-transparent">
+            <TableHead className="w-8 p-0"><span className="sr-only">Details</span></TableHead>
             <TableHead className="w-14 text-xs text-muted-foreground">Time</TableHead>
             <TableHead className="w-20 text-xs text-muted-foreground">Who</TableHead>
             <TableHead className="w-20 text-xs text-muted-foreground">Type</TableHead>
@@ -191,8 +200,18 @@ export function AuditTable({ s, tz, compact }: { s: Scenario; tz: TZ; compact?: 
           </TableRow>
         </TableHeader>
         <TableBody>
-          {s.audit.map(a => (
-            <TableRow key={a.id}>
+          {s.audit.map(a => {
+            const isOpen = open === a.id
+            const toggle = () => setOpen(isOpen ? null : a.id)
+            return (
+            <Fragment key={a.id}>
+            <TableRow className={cx('cursor-pointer', isOpen && 'bg-muted/40 hover:bg-muted/40')} onClick={toggle}>
+              <TableCell className="py-2 pr-0 pl-2 align-top">
+                <button onClick={e => { e.stopPropagation(); toggle() }} aria-expanded={isOpen} aria-controls={`audit-${a.id}`} aria-label={isOpen ? 'Hide details' : 'Show details'}
+                  className="grid size-5 place-items-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+                  <ChevronRight className={cx('size-4 transition-transform duration-200', isOpen && 'rotate-90')} />
+                </button>
+              </TableCell>
               <TableCell className="py-2 align-top font-mono text-[12.5px] text-muted-foreground">{fmt(clockDate(a.at), tz, false)}</TableCell>
               <TableCell className="py-2 align-top">
                 <span className={cx('text-xs font-medium', a.actor === 'Maya' ? 'text-warn' : a.actor === 'Agent' ? 'text-agent' : 'text-muted-foreground')}>{a.actor === 'Agent' ? 'Tera' : a.actor === 'Maya' ? 'You' : a.actor}</span>
@@ -202,7 +221,23 @@ export function AuditTable({ s, tz, compact }: { s: Scenario; tz: TZ; compact?: 
               </TableCell>
               <TableCell className="py-2 whitespace-normal text-foreground">{a.text}</TableCell>
             </TableRow>
-          ))}
+            {isOpen && (
+              <TableRow id={`audit-${a.id}`} className="bg-muted/40 hover:bg-muted/40">
+                <TableCell />
+                <TableCell colSpan={4} className="pt-0 pb-3 whitespace-normal">
+                  <div className="space-y-1.5 text-[13.5px] leading-relaxed text-muted-foreground">
+                    {a.detail && <p className="text-foreground">{a.detail}</p>}
+                    <p>{KIND_MEANS[a.kind]}</p>
+                    <p>{fmt(clockDate(a.at), tz)} {tz} · {a.actor === 'Agent' ? 'Tera (AI agent)' : a.actor === 'Maya' ? 'You (Maya, model owner)' : a.actor === 'Ravi' ? 'Ravi (MLOps)' : 'Monitoring system'}</p>
+                  </div>
+                  {a.spot && (
+                    <Button size="sm" variant="secondary" className="mt-2.5 h-8 text-[13.5px]" onClick={() => s.act('show', a.spot)}><Eye />Show in the incident</Button>
+                  )}
+                </TableCell>
+              </TableRow>
+            )}
+            </Fragment>
+          )})}
         </TableBody>
       </Table>
     </div>
