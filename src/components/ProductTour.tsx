@@ -75,7 +75,8 @@ export function ProductTour({ step, page, onStep, onEnd }: { step: number | null
   const [settled, setSettled] = useState(false) // the target has stopped moving: the glow can be born
   const [travel, setTravel] = useState(false) // then the cursor sets off
   const [arrived, setArrived] = useState(false) // and once there, Tera starts typing
-  const [home, setHome] = useState<{ x: number; y: number } | null>(null) // heading back to Ask Tera
+  // Heading back to Ask Tera: the card's box, and where it lands.
+  const [home, setHome] = useState<{ from: DOMRect; x: number; y: number } | null>(null)
   const cardRef = useRef<HTMLDivElement>(null)
   const [cardH, setCardH] = useState(140)
 
@@ -132,10 +133,13 @@ export function ProductTour({ step, page, onStep, onEnd }: { step: number | null
   // Skip or finish: Tera folds back into Ask Tera (or the corner, where the island will be).
   const goHome = () => {
     if (home) return
+    const card = cardRef.current?.getBoundingClientRect()
+    if (!card || still()) { lastCursor = null; onEnd(); return }
+    // Aim at Tera's mark inside the Ask Tera button; without the island, the bottom middle of the screen.
     const el = findTarget('ask-tera')
-    const r = el?.getBoundingClientRect()
-    setHome(r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : { x: window.innerWidth / 2 + 60, y: window.innerHeight - 36 })
-    window.setTimeout(() => { setHome(null); lastCursor = null; onEnd() }, still() ? 0 : 750)
+    const mark = el?.querySelector('svg')?.getBoundingClientRect() ?? el?.getBoundingClientRect()
+    setHome({ from: card, ...(mark ? { x: mark.left + mark.width / 2, y: mark.top + mark.height / 2 } : { x: window.innerWidth / 2, y: window.innerHeight - 30 }) })
+    window.setTimeout(() => { setHome(null); lastCursor = null; onEnd() }, 1500)
   }
 
   const last = step === TOUR.length - 1
@@ -145,7 +149,7 @@ export function ProductTour({ step, page, onStep, onEnd }: { step: number | null
   useEffect(() => {
     if (step === null) return
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') goHome()
+      if (e.key === 'Escape' && cur?.page === 'app') goHome()
       else if (e.key === 'ArrowRight' && !cur?.click && done) next()
     }
     window.addEventListener('keydown', key)
@@ -188,18 +192,21 @@ export function ProductTour({ step, page, onStep, onEnd }: { step: number | null
 
       {/* Tera's cursor and card. */}
       <AnimatePresence>
-        {showCursor && tip && (
+        {showCursor && tip && !home && (
           <motion.div key="tera" className="absolute top-0 left-0 origin-top-left"
             initial={{ opacity: 0, x: from.x, y: from.y, scale: 1 }}
-            animate={home ? { opacity: 0, x: home.x, y: home.y, scale: 0.12 } : { opacity: 1, x: tip.x, y: tip.y, scale: 1 }}
-            exit={{ opacity: 0 }}
-            transition={home ? { duration: still() ? 0 : 0.7, ease: [0.65, 0, 0.35, 1] } : { ...drift, opacity: { duration: 0.3 } }}>
-            <svg width="20" height="22" viewBox="0 0 20 22" className="-mt-px -ml-px drop-shadow-[0_2px_5px_rgb(15_23_42/0.28)]" aria-hidden>
-              <path d="M1.5 1.5 3.6 19.6l4.6-5.1 7.6-1.2Z" fill="var(--popover)" stroke="var(--foreground)" strokeWidth="1.4" strokeLinejoin="round" />
+            animate={{ opacity: 1, x: tip.x, y: tip.y, scale: 1 }}
+            exit={{ opacity: 0, transition: { duration: 0.12 } }}
+            transition={{ ...drift, opacity: { duration: 0.3 } }}>
+            {/* Soft, rounded pointer: no outline, just a white body with a blue glow. */}
+            <svg width="22" height="24" viewBox="0 0 22 24" className="-mt-0.5 -ml-0.5 overflow-visible" aria-hidden
+              style={{ filter: 'drop-shadow(0 0 1px color-mix(in oklab, var(--primary) 55%, transparent)) drop-shadow(0 3px 8px color-mix(in oklab, var(--primary) 40%, transparent))' }}>
+              <path d="M3 2.6 5.2 19.4c.1.9 1.2 1.2 1.8.5l3.4-4 5.3-.8c.9-.1 1.2-1.2.5-1.8L4.6 1.7C3.9 1.2 2.9 1.7 3 2.6Z"
+                fill="#fff" stroke="#fff" strokeWidth="2" strokeLinejoin="round" />
             </svg>
             <motion.div ref={cardRef} role="dialog" aria-label={`Tera’s guide, step ${step + 1} of ${TOUR.length}`}
               className="agent-border pointer-events-auto absolute rounded-[14px] bg-popover p-4 text-foreground"
-              style={{ width: CARD_W, ...(flipX ? { right: 12 } : { left: 16 }), ...(flipY ? { bottom: 22 } : { top: 22 }) }}
+              style={{ width: CARD_W, ...(flipX ? { right: 6 } : { left: 12 }), ...(flipY ? { bottom: 10 } : { top: 14 }) }}
               initial={{ opacity: 0, scale: 0.94, filter: 'blur(4px)' }} animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
               transition={{ duration: 0.3, delay: still() ? 0 : 0.4, ease: [0.22, 1, 0.36, 1] }}>
               <div className="flex items-center gap-2">
@@ -211,16 +218,52 @@ export function ProductTour({ step, page, onStep, onEnd }: { step: number | null
                 {typed}{arrived && !done && <span className="ml-px inline-block h-[1.05em] w-[2px] translate-y-[2px] animate-pulse bg-primary" />}
               </p>
               <p className="sr-only">{cur.text}</p>
-              <div className="mt-3.5 flex items-center justify-between gap-3">
+              {/* In Gmail the guide only says what to open; skipping starts in the console. */}
+              {cur.page === 'app' && <div className="mt-3.5 flex items-center justify-between gap-3">
                 <Button size="sm" variant="secondary" className="h-8 text-[13.5px]" onClick={goHome}>Skip tutorial</Button>
                 {!cur.click && <Button size="sm" variant="primary" className="h-8 text-[13.5px]" onClick={next} disabled={!done}>
                       {last ? 'Done' : 'Next'}{!last && <ArrowRight />}
                     </Button>}
-              </div>
+              </div>}
             </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Going home: the card squeezes into a round Tera orb, then arcs down into Ask Tera and lands with a little bounce. */}
+      {home && <HomeOrb {...home} />}
     </div>
+  )
+}
+
+function HomeOrb({ from, x, y }: { from: DOMRect; x: number; y: number }) {
+  const D = 52
+  const cx = from.left + from.width / 2, cy = from.top + from.height / 2
+  // A thrown arc: up a little first, then falls toward the island.
+  const midX = cx + (x - cx) * 0.45, midY = Math.min(cy, y) - 70
+  return (
+    <>
+      <motion.div className="agent-border absolute top-0 left-0 grid place-items-center overflow-hidden bg-popover"
+        initial={{ x: from.left, y: from.top, width: from.width, height: from.height, borderRadius: 14 }}
+        animate={{
+          x: [from.left, cx - D / 2 - 4, cx - D / 2, midX - D / 2, x - D / 2],
+          y: [from.top, cy - D / 2 + 4, cy - D / 2, midY - D / 2, y - D / 2],
+          width: [from.width, D + 8, D, D, D],
+          height: [from.height, D - 6, D, D, D],
+          borderRadius: [14, 40, 40, 40, 40],
+          scale: [1, 1, 1, 0.95, 0.38],
+          opacity: [1, 1, 1, 1, 0],
+        }}
+        transition={{ duration: 1.15, times: [0, 0.26, 0.38, 0.68, 1], ease: ['easeIn', 'easeOut', 'easeOut', 'easeIn'] }}>
+        <motion.span initial={{ opacity: 0, scale: 0.4 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.22, type: 'spring', stiffness: 400, damping: 14 }}>
+          <AgentMark size={26} live active />
+        </motion.span>
+      </motion.div>
+      {/* the landing: a soft ripple out of Ask Tera */}
+      <motion.span className="absolute size-10 rounded-full border-2 border-primary"
+        style={{ left: x - 20, top: y - 20 }}
+        initial={{ scale: 0.3, opacity: 0 }} animate={{ scale: [0.3, 1.8], opacity: [0.7, 0] }}
+        transition={{ delay: 1.08, duration: 0.5, ease: 'easeOut' }} />
+    </>
   )
 }
