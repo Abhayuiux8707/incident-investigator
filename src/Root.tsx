@@ -34,7 +34,8 @@ function VSCodeEntry({ onExit }: { onExit: () => void }) {
   const [opening, setOpening] = useState(false)
   const [tour, setTour] = useState<number | null>(0)
   useEffect(() => { if (!inEditor) { document.title = 'Inbox (2) · Gmail'; document.documentElement.classList.remove('dark') } }, [inEditor])
-  if (inEditor) return <VSCodeApp onExit={onExit} />
+  const restart = () => { setInEditor(false); setOpening(false); setTour(0) }
+  if (inEditor) return <VSCodeApp onExit={onExit} onRestart={restart} />
   if (opening) return <EditorOpening />
   return (
     <>

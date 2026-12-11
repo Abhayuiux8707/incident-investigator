@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ChevronLeft, Eye, Loader2, CircleHelp, ScrollText, ShieldCheck, Bell, Boxes, ChevronsUpDown, Layers, Gauge, House, Moon, RotateCcw, Send, Settings, Sun } from 'lucide-react'
+import { ArrowLeftRight, ChevronLeft, Eye, Loader2, CircleHelp, ScrollText, ShieldCheck, Bell, Boxes, ChevronsUpDown, Layers, Gauge, House, Moon, RotateCcw, Send, Settings, Sun } from 'lucide-react'
 import { useScenario, SAVE_KEY, type Scenario } from './engine'
 import { BASE_RECALL, OTHER_INCIDENTS, SOURCE_ORDER, VARIANTS, fmt, hourToDate, type TZ } from './data'
 import { Timeline } from './components/Timeline'
@@ -68,10 +68,10 @@ export default function App({ onExit }: { onExit?: () => void } = {}) {
   useEffect(() => { if (saved && saved.page !== 'mail') s.resume() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { sessionStorage.setItem(APP_KEY, JSON.stringify({ page, tour })) }, [page, tour])
   const restartPrototype = () => {
+    // Restart replays this approach from Maya's inbox; Switch approaches goes back to the chooser.
     sessionStorage.removeItem(SAVE_KEY); s.restart(); setTool(null); setPage('mail'); setTour(0)
-    // Restart goes all the way back, to the choice between the two approaches.
-    onExit?.()
   }
+  const switchApproach = () => { sessionStorage.removeItem(SAVE_KEY); onExit?.() }
   // Ending the guide sends Tera home to Ask Tera, where it says it's there when needed.
   const greetRef = useRef(false)
   const sayHome = () => s.greet('I’m right here whenever you need me')
@@ -102,7 +102,7 @@ export default function App({ onExit }: { onExit?: () => void } = {}) {
   return (
     <TooltipProvider delayDuration={300}>
       <SidebarProvider open={navOpen} onOpenChange={setNavOpen} className="h-svh overflow-hidden" style={{ '--sidebar-width': '16rem' } as React.CSSProperties}>
-        <AppSidebar s={s} page={page} onPage={setPage} theme={theme} onTheme={toggleTheme} onRestart={restartPrototype} />
+        <AppSidebar s={s} page={page} onPage={setPage} theme={theme} onTheme={toggleTheme} onRestart={restartPrototype} onSwitch={onExit ? switchApproach : undefined} />
         <SidebarInset className="@container min-w-0 overflow-hidden">
           <SiteHeader page={page} onPage={setPage} past={preview} />
           <div className="relative flex min-h-0 flex-1">
@@ -202,7 +202,7 @@ const NAV: { I: typeof House; l: string; p: Page }[] = [
 ]
 const activeCls = 'data-[active=true]:bg-primary/10 data-[active=true]:text-primary data-[active=true]:font-medium'
 
-function AppSidebar({ s, page, onPage, theme, onTheme, onRestart }: { s: Scenario; page: Page; onPage: (p: Page) => void; theme: string; onTheme: () => void; onRestart: () => void }) {
+function AppSidebar({ s, page, onPage, theme, onTheme, onRestart, onSwitch }: { s: Scenario; page: Page; onPage: (p: Page) => void; theme: string; onTheme: () => void; onRestart: () => void; onSwitch?: () => void }) {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader className="flex-row items-center group-data-[collapsible=icon]:flex-col">
@@ -245,8 +245,8 @@ function AppSidebar({ s, page, onPage, theme, onTheme, onRestart }: { s: Scenari
             <SidebarMenuItem>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <SidebarMenuButton data-tour="scenarios" tooltip="Demo scenario" className="h-9 px-2.5 text-[15px] text-muted-foreground data-[state=open]:bg-sidebar-accent [&>svg]:size-[18px]">
-                    <Layers /><span>Demo scenario</span><ChevronsUpDown className="ml-auto size-4!" />
+                  <SidebarMenuButton data-tour="scenarios" tooltip="Demo scenarios" className="h-9 px-2.5 text-[15px] text-muted-foreground data-[state=open]:bg-sidebar-accent [&>svg]:size-[18px]">
+                    <Layers /><span>Demo scenarios</span><ChevronsUpDown className="ml-auto size-4!" />
                   </SidebarMenuButton>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent side="top" align="start" className="w-72">
@@ -263,6 +263,13 @@ function AppSidebar({ s, page, onPage, theme, onTheme, onRestart }: { s: Scenari
                   </DropdownMenuContent>
               </DropdownMenu>
             </SidebarMenuItem>
+            {onSwitch && (
+              <SidebarMenuItem>
+                <SidebarMenuButton tooltip="Switch approaches" onClick={onSwitch} className="h-9 px-2.5 text-[15px] text-muted-foreground [&>svg]:size-[18px]">
+                  <ArrowLeftRight /><span>Switch approaches</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            )}
             <SidebarMenuItem>
               <SidebarMenuButton tooltip="Restart prototype" onClick={onRestart} className="h-9 px-2.5 text-[15px] text-muted-foreground [&>svg]:size-[18px]">
                 <RotateCcw /><span>Restart prototype</span>

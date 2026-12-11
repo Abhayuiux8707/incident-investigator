@@ -41,7 +41,7 @@ export const TOUR: TourStep[] = [
   { page: 'app', target: 'tools', at: [0.5, 0.11],
     text: 'Check my work: every query I ran, in a Jupyter notebook, a code editor and a SQL editor.' },
   { page: 'app', target: 'scenarios', at: [0.82, 0.55],
-    text: 'Try other situations: low confidence, conflicting evidence, no access, a wrong diagnosis, or a planned change.' },
+    text: 'Demo scenarios: try low confidence, conflicting evidence, no access, a wrong diagnosis or a planned change. Switch approaches, just below, opens the VS Code version.' },
   { page: 'app', target: 'help', at: [0.5, 0.75],
     text: 'That’s it. Explore on your own, and replay this guide from here any time.' },
 ]

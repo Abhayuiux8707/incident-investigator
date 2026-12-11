@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, forwardRef, useEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   AlertTriangle, ArrowLeftRight, Bell, Blocks, Check, ChevronDown, ChevronRight, CircleUser, Code2, Database, FileCode2,
@@ -29,7 +29,7 @@ const TOUR_VSC: TourStep[] = [
   { page: 'app', target: 'vsc-evidence', at: [0.6, 0.5],
     text: 'Only here: the evidence sits on Maya’s own code. Open config.yaml to see the line that caused the drop.' },
   { page: 'app', target: 'scenarios', at: [0.5, 0.6],
-    text: 'Try other situations here: low confidence, conflicting evidence, no access, a wrong diagnosis, or a planned change.' },
+    text: 'Demo scenarios: try low confidence, conflicting evidence, no access, a wrong diagnosis or a planned change. Switch approaches, just below, opens the console version.' },
   { page: 'app', target: 'vsc-home', at: [0.6, 0.6],
     text: 'This is where I live. Click me for the incident and the evidence, or use Ask Tera to chat with me.' },
 ]
@@ -45,7 +45,7 @@ const UI_KEY = 'mm-vscode'
 const MONO = { fontFamily: 'Consolas, "JetBrains Mono", "Courier New", monospace' }
 const TERA_BLUE = '#3458F4'
 
-export function VSCodeApp({ onExit }: { onExit: () => void }) {
+export function VSCodeApp({ onExit, onRestart }: { onExit: () => void; onRestart: () => void }) {
   const s = useScenario()
   const [saved] = useState(() => { try { return JSON.parse(sessionStorage.getItem(UI_KEY) ?? 'null') as { tabs: TabId[]; active: TabId; side: SideView | null; panel: PanelTab; committed?: boolean } | null } catch { return null } })
   // She arrives from the alert email: her repo, the file she was in, and the incident open beside it.
@@ -117,19 +117,22 @@ export function VSCodeApp({ onExit }: { onExit: () => void }) {
     Go: [{ label: 'Go to File…', keys: 'Ctrl+P', run: () => setPalette(true) }, { label: 'Go to Problem', keys: 'F8', run: () => showPanel('problems') }, 'sep', { label: 'Go to Incident INC-2041', run: openIncident }],
     Run: [{ label: 'Start Debugging', keys: 'F5' }, { label: 'Run Python File in Terminal', run: () => showPanel('terminal') }],
     Terminal: [{ label: 'New Terminal', keys: 'Ctrl+Shift+`', run: () => showPanel('terminal') }, { label: 'Run Task…' }],
-    Help: [{ label: 'Show Tera’s guide', run: startGuide }, { label: 'Keyboard Shortcuts', keys: 'Ctrl+K Ctrl+S' }, 'sep', { label: 'Back to the two approaches', run: () => restart() }],
+    Help: [{ label: 'Show Tera’s guide', run: startGuide }, { label: 'Keyboard Shortcuts', keys: 'Ctrl+K Ctrl+S' }, 'sep', { label: 'Switch approaches', run: () => switchApproach() }],
   }
-  const restart = () => { sessionStorage.removeItem(SAVE_KEY); sessionStorage.removeItem(UI_KEY); onExit() }
+  // Restart replays this approach from Maya's inbox; Switch approaches goes back to the chooser.
+  const clear = () => { sessionStorage.removeItem(SAVE_KEY); sessionStorage.removeItem(UI_KEY) }
+  const restart = () => { clear(); onRestart() }
+  const switchApproach = () => { clear(); onExit() }
   const title = active === 'incident' ? 'INC-2041 · Tera' : active === 'diff' ? 'config.yaml (v3.8 ↔ v3.9)' : FILES[active].name
   useEffect(() => { document.title = `${title} · fraud-model · Visual Studio Code` }, [title])
 
   return (
     <TooltipProvider delayDuration={300}>
     <div className="vsc-root flex h-svh flex-col overflow-hidden bg-[#1f1f1f] text-[13px] text-[#cccccc]" style={{ fontFamily: '"Segoe UI", system-ui, -apple-system, sans-serif' }}>
-      <TitleBar s={s} menus={menus} onPalette={() => setPalette(true)} onChat={() => s.setPanelOpen(!s.panelOpen)} chatOn={s.panelOpen} onExit={restart} onIncident={openIncident} />
+      <TitleBar s={s} menus={menus} onPalette={() => setPalette(true)} onChat={() => s.setPanelOpen(!s.panelOpen)} chatOn={s.panelOpen} />
       <div className="flex min-h-0 flex-1">
         <ActivityBar side={side} onSide={v => setSide(cur => (cur === v ? null : v))} unread={s.unread} busy={!!s.busy} scm={dirty ? 1 : 0}
-          onPalette={() => setPalette(true)} onRestart={restart} />
+          onPalette={() => setPalette(true)} onRestart={restart} demo={<ScenarioMenu s={s} onIncident={openIncident} onRestart={restart} />} onSwitch={switchApproach} />
         {side && (
           <div className="flex w-[268px] shrink-0 flex-col border-r border-[#2b2b2b] bg-[#181818]">
             {side === 'explorer' && <Explorer active={active} onOpen={open} reverted={dirty} />}
@@ -174,7 +177,7 @@ export function VSCodeApp({ onExit }: { onExit: () => void }) {
 }
 
 // ------------------------------------------------------------------ title bar and activity bar
-function TitleBar({ s, menus, onPalette, onChat, chatOn, onExit, onIncident }: { s: Scenario; menus: Record<string, MenuItem[]>; onPalette: () => void; onChat: () => void; chatOn: boolean; onExit: () => void; onIncident: () => void }) {
+function TitleBar({ menus, onPalette, onChat, chatOn }: { s: Scenario; menus: Record<string, MenuItem[]>; onPalette: () => void; onChat: () => void; chatOn: boolean }) {
   const [menu, setMenu] = useState<string | null>(null)
   return (
     <div className="flex h-[35px] shrink-0 items-center border-b border-[#2b2b2b] bg-[#181818] px-2 text-[13px]">
@@ -194,8 +197,6 @@ function TitleBar({ s, menus, onPalette, onChat, chatOn, onExit, onIncident }: {
         </button>
       </div>
       <div className="flex items-center gap-1">
-        <ScenarioMenu s={s} onIncident={onIncident} onRestart={onExit} />
-        <button onClick={onExit} className="mr-1 flex items-center gap-1.5 rounded px-2 py-0.5 text-[12px] text-[#9d9d9d] hover:bg-[#2a2d2e] hover:text-white" title="Back to the two approaches"><ArrowLeftRight className="size-3.5" />Approaches</button>
         <button onClick={onChat} aria-pressed={chatOn} className={cx('grid size-7 place-items-center rounded hover:bg-[#2a2d2e]', chatOn && 'bg-[#2a2d2e]')} title="Toggle Tera chat"><MessageSquare className="size-4" /></button>
         <span className="mx-1 hidden h-4 w-px bg-[#3c3c3c] md:block" />
         <span className="hidden items-center md:flex" aria-hidden><Minus className="mx-2.5 size-4" /><Square className="mx-2.5 size-3.5" /><X className="mx-2.5 size-4" /></span>
@@ -204,7 +205,7 @@ function TitleBar({ s, menus, onPalette, onChat, chatOn, onExit, onIncident }: {
   )
 }
 
-function ActivityBar({ side, onSide, unread, busy, scm, onPalette, onRestart }: { side: SideView | null; onSide: (v: SideView) => void; unread: number; busy: boolean; scm: number; onPalette: () => void; onRestart: () => void }) {
+function ActivityBar({ side, onSide, unread, busy, scm, onPalette, onRestart, demo, onSwitch }: { side: SideView | null; onSide: (v: SideView) => void; unread: number; busy: boolean; scm: number; onPalette: () => void; onRestart: () => void; demo: ReactNode; onSwitch: () => void }) {
   const [menu, setMenu] = useState<'account' | 'settings' | null>(null)
   const item = (v: SideView, label: string, icon: ReactNode, badge?: number) => (
     <button key={v} onClick={() => onSide(v)} aria-pressed={side === v} title={label} data-tour={v === 'tera' ? 'vsc-home' : undefined}
@@ -224,6 +225,10 @@ function ActivityBar({ side, onSide, unread, busy, scm, onPalette, onRestart }: 
         {item('tera', 'Tera', <span className={cx('grid size-7 place-items-center rounded-md', side === 'tera' ? 'text-white' : 'text-[#c5c5c5]')}><AgentMark size={22} active={busy} live /></span>, unread)}
       </div>
       <div>
+        {/* The prototype's own controls sit above the editor's, set apart by a rule. */}
+        {demo}
+        <RailButton label="Switch approaches" onClick={onSwitch}><ArrowLeftRight className="size-[22px]" strokeWidth={1.5} /></RailButton>
+        <div className="mx-3 my-1 h-px bg-[#2b2b2b]" />
         <div className="relative">
           <button onClick={() => setMenu(m => (m === 'account' ? null : 'account'))} title="Accounts" className="grid h-12 w-12 place-items-center text-[#858585] hover:text-white"><CircleUser className="size-6" strokeWidth={1.5} /></button>
           {menu === 'account' && <MenuList onClose={() => setMenu(null)} className="bottom-2 left-12" items={[
@@ -635,7 +640,7 @@ function Palette({ s, onClose, onIncident, onRestart, onOpen, onGuide }: { s: Sc
       { label: 'Tera: Show fix options', hint: '', run: () => { onIncident(); s.act('options') } },
       { label: 'Tera: Show the guide again', hint: '', run: onGuide },
       { label: 'Tera: Switch demo scenario…', hint: 'prototype', run: () => { setMode('scenario'); setQ(''); setSel(0); return true } },
-      { label: 'Tera: Restart prototype', hint: 'back to the two approaches', run: onRestart },
+      { label: 'Tera: Restart prototype', hint: 'from Maya’s inbox', run: onRestart },
       // Quick open: every file in the repo, by name.
       ...(Object.keys(FILES) as FileId[]).map(f => ({ label: FILES[f].name, hint: FILES[f].path, run: () => onOpen(f) })),
     ], [mode, s, onIncident, onRestart, onOpen, onGuide])
@@ -692,12 +697,10 @@ function ScenarioMenu({ s, onIncident, onRestart }: { s: Scenario; onIncident: (
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button data-tour="scenarios" className="mr-1 flex h-[24px] items-center gap-1.5 rounded border border-[#3c3c3c] px-2 text-[12px] text-[#cccccc] hover:bg-[#2a2d2e] data-[state=open]:bg-[#2a2d2e]" title="Demo scenario">
-          <Layers className="size-3.5 text-[#8FA6FF]" /><span className="hidden xl:inline text-[#9d9d9d]">Demo:</span>{cur?.label}<ChevronDown className="size-3.5 text-[#9d9d9d]" />
-        </button>
+        <RailButton label={`Demo scenarios · ${cur?.label}`} tour="scenarios"><Layers className="size-[22px]" strokeWidth={1.5} /></RailButton>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-72">
-        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Prototype · simulated data</DropdownMenuLabel>
+      <DropdownMenuContent side="right" align="end" sideOffset={6} className="w-72">
+        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Demo scenarios · prototype, simulated data</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={s.variant} onValueChange={v => { s.setVariant(v as typeof s.variant); onIncident() }}>
           {VARIANTS.map(v => (
             <DropdownMenuRadioItem key={v.id} value={v.id} className="items-start">
@@ -829,3 +832,16 @@ function ScmView({ dirty, committed, onCommit, onDiff }: { dirty: boolean; commi
     </>
   )
 }
+
+// A prototype control on the activity bar: an accent icon with a short label under it, so it reads as part of the demo, not the editor.
+const RailButton = forwardRef<HTMLButtonElement, { label: string; tour?: string; children: ReactNode } & ButtonHTMLAttributes<HTMLButtonElement>>(
+  function RailButton({ label, tour, children, className, ...rest }, ref) {
+    const short = label.split(' · ')[0]
+    return (
+      <button ref={ref} {...rest} title={label} aria-label={label} data-tour={tour}
+        className={cx('flex w-12 flex-col items-center gap-0.5 py-2 text-[#8FA6FF] hover:bg-[#2a2d2e] hover:text-white data-[state=open]:bg-[#2a2d2e] data-[state=open]:text-white', className)}>
+        {children}
+        <span className="text-center text-[9px] leading-[1.1] text-[#9d9d9d]">{short.replace(' ', '\n').split('\n').map(w => <span key={w} className="block">{w}</span>)}</span>
+      </button>
+    )
+  })
