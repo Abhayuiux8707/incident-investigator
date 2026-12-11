@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Activity, ArrowRight, Boxes, Code2, Database, LayoutDashboard, ScrollText, Server } from 'lucide-react'
-import { AgentMark } from './ui'
+import { Activity, ArrowRight, Boxes, Code2, Database, ScrollText, Server } from 'lucide-react'
+import { AgentMark, PlatformMark } from './ui'
 
 // The first screen. It shows the system before the screens: five Teradata sources flow into Tera,
 // and Tera reaches Maya in one of two places. The reviewer picks which one to walk through.
@@ -124,7 +124,7 @@ export function Chooser({ onPick }: { onPick: (a: Pick) => void }) {
 
             {/* Two equal-height cards, so the gap between them lands on the centre line. */}
             <div className="grid auto-rows-fr gap-5">
-              <Approach id="console" n={1} delay={0.2} hover={hover} onHover={setHover} onPick={onPick} icon={LayoutDashboard}
+              <Approach id="console" n={1} delay={0.2} hover={hover} onHover={setHover} onPick={onPick} icon={ConsoleLogo}
                 title="Monitoring console" lede="The alert opens a console built around the incident."
                 fits="Teams who triage and review together" costs="One more tool to open" />
               <Approach id="vscode" n={2} delay={0.28} hover={hover} onHover={setHover} onPick={onPick} icon={Code2}
@@ -198,4 +198,9 @@ function Approach({ id, n, delay, hover, onHover, onPick, icon: Icon, title, led
       </span>
     </motion.button>
   )
+}
+
+// The console's own logo (the one in its sidebar and alert email), in the console's accent.
+function ConsoleLogo({ className, style }: { className?: string; style?: CSSProperties }) {
+  return <span className={className} style={style}><PlatformMark size={28} className="text-current" /></span>
 }
