@@ -581,8 +581,11 @@ export type Scenario = ReturnType<typeof useScenario>
 // One line on what Tera is doing, for the alert list and the incident page.
 export function stageLabel(s: Scenario) {
   if (s.busy) return 'Tera is investigating…'
+  // Findings say how sure Tera is, not just that it's done.
+  const unsure = !s.flags.unblocked && ({ low: 'Not sure yet · one check left', conflict: 'Two causes, equally likely', partial: 'Likely cause · one source unread' } as Partial<Record<string, string>>)[s.variant]
+  const findings = s.flags.round === 2 ? 'Found what it missed' : s.variant === 'intended' ? 'Planned change · no fix needed' : unsure || 'Likely cause found'
   return ({
-    investigating: 'Tera is investigating…', findings: s.flags.round === 2 ? 'Found what it missed' : 'Likely cause found', decision: 'Waiting for your decision',
+    investigating: 'Tera is investigating…', findings, decision: 'Waiting for your decision',
     executing: 'Applying your approved fix', monitoring: 'Watching recovery', reopened: 'Fix didn’t work · reopened', resolved: 'Resolved',
   } as const)[s.stage]
 }

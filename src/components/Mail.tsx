@@ -30,7 +30,7 @@ const MSGS: Msg[] = [
   { id: 'talks', from: 'Tech talks', subject: 'This week: evaluating LLM agents in production', snippet: 'Join us Wednesday at 16:00 in the auditorium or online.', time: 'Dec 2' },
 ]
 
-export function MailScreen({ onOpenIncident }: { onOpenIncident: () => void }) {
+export function MailScreen({ onOpenIncident, openLabel = 'Open incident' }: { onOpenIncident: () => void; openLabel?: string }) {
   const [open, setOpen] = useState<string | null>(null)
   const [read, setRead] = useState<string[]>([])
   const msg = MSGS.find(m => m.id === open)
@@ -161,7 +161,7 @@ export function MailScreen({ onOpenIncident }: { onOpenIncident: () => void }) {
                     </div>
                     <div className="text-[12px] text-muted-foreground">to me</div>
 
-                    {msg.alert ? <AlertBody onOpen={onOpenIncident} /> : <p className="mt-6 max-w-[640px] text-[14px] leading-relaxed text-foreground">{msg.snippet}</p>}
+                    {msg.alert ? <AlertBody onOpen={onOpenIncident} label={openLabel} /> : <p className="mt-6 max-w-[640px] text-[14px] leading-relaxed text-foreground">{msg.snippet}</p>}
 
                     <div className="mt-8 flex gap-3">
                       <button className="flex h-9 items-center gap-2 rounded-full border px-5 text-[14px] font-medium text-ink2 hover:bg-muted/60"><Reply className="size-4" />Reply</button>
@@ -180,7 +180,7 @@ export function MailScreen({ onOpenIncident }: { onOpenIncident: () => void }) {
 
 // The alert itself, laid out like a real notification email: a quiet grey frame,
 // the sender's logo, the facts, one button, and the small print underneath.
-function AlertBody({ onOpen }: { onOpen: () => void }) {
+function AlertBody({ onOpen, label }: { onOpen: () => void; label: string }) {
   const rows: [string, string, string][] = [
     ['Precision', '83.0%', 'was 91.1% · alert below 85%'],
     ['Good transactions flagged', '~1,900 a day', 'Fraud Ops reviews up 89%'],
@@ -206,7 +206,7 @@ function AlertBody({ onOpen }: { onOpen: () => void }) {
           </tbody>
         </table>
         <p className="mt-5 text-[14px] leading-relaxed text-ink2">Tera, the investigation agent, has started looking into it. It only reads data; nothing changes in production without your approval.</p>
-        <button onClick={onOpen} data-tour="open-incident" className="mt-6 h-10 rounded-md bg-primary px-6 text-[14px] font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">Open incident</button>
+        <button onClick={onOpen} data-tour="open-incident" className="mt-6 h-10 rounded-md bg-primary px-6 text-[14px] font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{label}</button>
       </div>
       <p className="mt-5 text-center text-[12px] leading-relaxed text-muted-foreground">
         You’re getting this because you own fraud-score-v4.2.<br />Alert rule: precision below 85% for 30 minutes · <span className="underline">Notification settings</span>

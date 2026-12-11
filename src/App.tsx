@@ -37,7 +37,7 @@ const TOOL_TIP: Record<ToolId, string> = { notebook: 'Jupyter notebook, with eve
 const TOOL_W = 600
 type Tool = ToolId | null
 
-export default function App() {
+export default function App({ onExit }: { onExit?: () => void } = {}) {
   const s = useScenario()
   const tz: TZ = 'IST'
   const [preview, setPreview] = useState<string | null>(null)
@@ -69,6 +69,8 @@ export default function App() {
   useEffect(() => { sessionStorage.setItem(APP_KEY, JSON.stringify({ page, tour })) }, [page, tour])
   const restartPrototype = () => {
     sessionStorage.removeItem(SAVE_KEY); s.restart(); setTool(null); setPage('mail'); setTour(0)
+    // Restart goes all the way back, to the choice between the two approaches.
+    onExit?.()
   }
   // Ending the guide sends Tera home to Ask Tera, where it says it's there when needed.
   const greetRef = useRef(false)
@@ -339,13 +341,13 @@ function SiteHeader({ page, onPage, past }: { page: Page; onPage: (p: Page) => v
 
 const STEPS = ['Detect', 'Investigate', 'Decide', 'Approve', 'Monitor', 'Resolve']
 const stageIdx = (s: Scenario) => ({ investigating: 1, findings: 1, reopened: 1, decision: 2, executing: 3, monitoring: 4, resolved: 5 }[s.stage] + (s.stage === 'resolved' ? 1 : 0))
-const viewTabs = (s: Scenario): { id: Scenario['view']; label: string; enabled: boolean }[] => [
+export const viewTabs = (s: Scenario): { id: Scenario['view']; label: string; enabled: boolean }[] => [
   { id: 'investigation', label: 'Investigation', enabled: true },
   { id: 'decision', label: 'Fix options', enabled: s.approved.length > 0 || ['decision', 'executing', 'monitoring', 'reopened'].includes(s.stage) },
   { id: 'resolution', label: 'Outcome', enabled: s.stage === 'resolved' },
 ]
 // The one next step for the incident, shared by the page header and the floating island.
-function NextAction({ s, size }: { s: Scenario; size?: 'sm' }) {
+export function NextAction({ s, size }: { s: Scenario; size?: 'sm' }) {
   if (s.stage === 'findings' && s.view !== 'investigation') return <Button size={size} variant="primary" onClick={() => s.act('options')} disabled={!!s.busy}>See fix options</Button>
   if (s.stage === 'decision' && s.view !== 'decision') return <Button size={size} variant="primary" onClick={() => s.setView('decision')}>Go to fix options</Button>
   if (s.stage === 'decision' && s.view === 'decision' && !s.approvalOpen) return <Button size={size} variant="primary" onClick={() => s.act('approve-request')}><ShieldCheck />Review and approve</Button>
@@ -493,7 +495,7 @@ function Situation({ s, tz }: { s: Scenario; tz: TZ }) {
   )
 }
 
-function InvestigationView({ s, tz }: { s: Scenario; tz: TZ }) {
+export function InvestigationView({ s, tz }: { s: Scenario; tz: TZ }) {
   const blocked = (s.variant === 'low' || s.variant === 'conflict') && !s.flags.unblocked
   const top = [...s.causes].sort((a, b) => b.confidence - a.confidence).slice(0, 2)
   const read = SOURCE_ORDER.filter(id => s.sources[id] === 'done').length
@@ -575,7 +577,7 @@ function Resizer({ label, width, min, max, onChange, onDrag }: { label: string; 
 }
 
 // ------------------------------------------------------------------ dialogs
-function RaviDraft({ s }: { s: Scenario }) {
+export function RaviDraft({ s }: { s: Scenario }) {
   return (
     <Dialog open={s.flags.ravi === 'drafting'} onOpenChange={o => !o && s.act('ravi-cancel')}>
       <DialogContent className="sm:max-w-[520px]">

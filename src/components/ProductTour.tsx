@@ -9,7 +9,7 @@ import { AgentMark, Button } from '../ui'
 // Skipping (or finishing) sends Tera home: it folds back into Ask Tera on the island.
 
 export type TourPage = 'mail' | 'app'
-type Step = {
+export type TourStep = {
   page: TourPage
   target: string
   text: string
@@ -19,7 +19,7 @@ type Step = {
   pad?: number // how far the glow sits outside the item (negative: inside, for rows that touch other things)
 }
 
-export const TOUR: Step[] = [
+export const TOUR: TourStep[] = [
   { page: 'mail', target: 'mail-alert', delay: 800, click: true, pad: -2, at: [0.5, 0.78],
     text: 'Hi, I’m Tera. An alert just came in for Maya’s fraud model. Click it to open.' },
   { page: 'mail', target: 'open-incident', delay: 800, click: true, at: [0.92, 0.8],
@@ -69,14 +69,15 @@ function useTyped(text: string, start: boolean) {
   return [text.slice(0, n), n >= text.length] as const
 }
 
-export function ProductTour({ step, page, onStep, onEnd }: { step: number | null; page: TourPage | 'opening'; onStep: (n: number) => void; onEnd: () => void }) {
-  const cur = step === null ? null : TOUR[step]
+// `home` is where Tera folds back to when the guide ends: Ask Tera in the console, Tera's activity-bar icon in VS Code.
+export function ProductTour({ step, page, onStep, onEnd, steps = TOUR, home: homeTarget = 'ask-tera', homeArc = true }: { step: number | null; page: TourPage | 'opening'; onStep: (n: number) => void; onEnd: () => void; steps?: TourStep[]; home?: string; homeArc?: boolean }) {
+  const cur = step === null ? null : steps[step]
   const [rect, setRect] = useState<DOMRect | null>(null)
   const [settled, setSettled] = useState(false) // the target has stopped moving: the glow can be born
   const [travel, setTravel] = useState(false) // then the cursor sets off
   const [arrived, setArrived] = useState(false) // and once there, Tera starts typing
   // Heading back to Ask Tera: the card's box, and where it lands.
-  const [home, setHome] = useState<{ from: DOMRect; x: number; y: number } | null>(null)
+  const [home, setHome] = useState<{ from: DOMRect; x: number; y: number; arc: boolean } | null>(null)
   const cardRef = useRef<HTMLDivElement>(null)
   const [cardH, setCardH] = useState(140)
 
@@ -102,7 +103,7 @@ export function ProductTour({ step, page, onStep, onEnd }: { step: number | null
           if (!isSettled && performance.now() - lastMove > 150) { isSettled = true; setSettled(true) }
         } else if (++missing > 150) {
           // Not on screen at this size, or already past it: move on rather than stall.
-          if (step! + 1 >= TOUR.length) onEnd(); else onStep(step! + 1)
+          if (step! + 1 >= steps.length) onEnd(); else onStep(step! + 1)
           return
         }
         raf = requestAnimationFrame(loop)
@@ -136,13 +137,13 @@ export function ProductTour({ step, page, onStep, onEnd }: { step: number | null
     const card = cardRef.current?.getBoundingClientRect()
     if (!card || still()) { lastCursor = null; onEnd(); return }
     // Aim at Tera's mark inside the Ask Tera button; without the island, the bottom middle of the screen.
-    const el = findTarget('ask-tera')
+    const el = findTarget(homeTarget)
     const mark = el?.querySelector('svg')?.getBoundingClientRect() ?? el?.getBoundingClientRect()
-    setHome({ from: card, ...(mark ? { x: mark.left + mark.width / 2, y: mark.top + mark.height / 2 } : { x: window.innerWidth / 2, y: window.innerHeight - 30 }) })
+    setHome({ from: card, arc: homeArc, ...(mark ? { x: mark.left + mark.width / 2, y: mark.top + mark.height / 2 } : { x: window.innerWidth / 2, y: window.innerHeight - 30 }) })
     window.setTimeout(() => { setHome(null); lastCursor = null; onEnd() }, 1500)
   }
 
-  const last = step === TOUR.length - 1
+  const last = step === steps.length - 1
   const next = () => (last ? goHome() : onStep(step! + 1))
   const [typed, done] = useTyped(cur?.text ?? '', arrived)
 
@@ -204,7 +205,7 @@ export function ProductTour({ step, page, onStep, onEnd }: { step: number | null
               <path d="M3 2.6 5.2 19.4c.1.9 1.2 1.2 1.8.5l3.4-4 5.3-.8c.9-.1 1.2-1.2.5-1.8L4.6 1.7C3.9 1.2 2.9 1.7 3 2.6Z"
                 fill="#fff" stroke="#fff" strokeWidth="2" strokeLinejoin="round" />
             </svg>
-            <motion.div ref={cardRef} role="dialog" aria-label={`Tera’s guide, step ${step + 1} of ${TOUR.length}`}
+            <motion.div ref={cardRef} role="dialog" aria-label={`Tera’s guide, step ${step + 1} of ${steps.length}`}
               className="agent-border pointer-events-auto absolute rounded-[14px] bg-popover p-4 text-foreground"
               style={{ width: CARD_W, ...(flipX ? { right: 6 } : { left: 12 }), ...(flipY ? { bottom: 10 } : { top: 14 }) }}
               initial={{ opacity: 0, scale: 0.94, filter: 'blur(4px)' }} animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
@@ -212,7 +213,7 @@ export function ProductTour({ step, page, onStep, onEnd }: { step: number | null
               <div className="flex items-center gap-2">
                 <AgentMark size={20} live active={arrived && !done} />
                 <span className="text-[13px] font-medium text-agent">Tera</span>
-                <span className="ml-auto text-[12px] text-muted-foreground tabular-nums">{step + 1} of {TOUR.length}</span>
+                <span className="ml-auto text-[12px] text-muted-foreground tabular-nums">{step + 1} of {steps.length}</span>
               </div>
               <p className="mt-2 text-[14px] leading-relaxed" aria-hidden>
                 {typed}{arrived && !done && <span className="ml-px inline-block h-[1.05em] w-[2px] translate-y-[2px] animate-pulse bg-primary" />}
@@ -236,11 +237,11 @@ export function ProductTour({ step, page, onStep, onEnd }: { step: number | null
   )
 }
 
-function HomeOrb({ from, x, y }: { from: DOMRect; x: number; y: number }) {
+function HomeOrb({ from, x, y, arc }: { from: DOMRect; x: number; y: number; arc: boolean }) {
   const D = 52
   const cx = from.left + from.width / 2, cy = from.top + from.height / 2
-  // A thrown arc: up a little first, then falls toward the island.
-  const midX = cx + (x - cx) * 0.45, midY = Math.min(cy, y) - 70
+  // Down to the island: a thrown arc, up a little first. Anywhere else (VS Code's activity bar): one straight glide.
+  const midX = cx + (x - cx) * 0.45, midY = arc ? Math.min(cy, y) - 70 : cy + (y - cy) * 0.45
   return (
     <>
       <motion.div className="agent-border absolute top-0 left-0 grid place-items-center overflow-hidden bg-popover"
@@ -254,7 +255,7 @@ function HomeOrb({ from, x, y }: { from: DOMRect; x: number; y: number }) {
           scale: [1, 1, 1, 0.95, 0.38],
           opacity: [1, 1, 1, 1, 0],
         }}
-        transition={{ duration: 1.15, times: [0, 0.26, 0.38, 0.68, 1], ease: ['easeIn', 'easeOut', 'easeOut', 'easeIn'] }}>
+        transition={{ duration: 1.15, times: [0, 0.26, 0.38, 0.68, 1], ease: arc ? ['easeIn', 'easeOut', 'easeOut', 'easeIn'] : ['easeIn', 'easeOut', 'easeIn', 'easeOut'] }}>
         <motion.span initial={{ opacity: 0, scale: 0.4 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.22, type: 'spring', stiffness: 400, damping: 14 }}>
           <AgentMark size={26} live active />
         </motion.span>

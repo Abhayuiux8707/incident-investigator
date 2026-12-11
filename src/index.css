@@ -115,6 +115,19 @@
   --shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 30px -8px rgb(0 0 0 / 0.6);
 }
 
+/* Approach 2: the VS Code extension. Same tokens, tuned to the editor's greys. */
+.vsc {
+  --background: #1f1f1f;
+  --card: #252526;
+  --popover: #252526;
+  --secondary: #2b2b2b;
+  --muted: #2b2b2b;
+  --accent: #2a2d2e;
+  --border: #2b2b2b;
+  --input: #3c3c3c;
+  --sidebar: #181818;
+}
+
 @theme inline {
   --font-sans: "Inter", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Inter", "Segoe UI", system-ui, sans-serif;
@@ -196,6 +209,9 @@
    owns. Nothing else in the product uses it. */
 @keyframes agent-flow { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
 @keyframes agent-spin { to { transform: rotate(360deg); } }
+/* The chooser's line pulses: a short dash running along each connection. */
+@keyframes flow { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .flow-pulse { display: none; } }
 
 .agent-gradient {
   background-image: var(--agent-grad);
