@@ -79,7 +79,7 @@ export function Chooser({ onPick }: { onPick: (a: Pick) => void }) {
       <div className="relative mx-auto flex min-h-svh max-w-[1320px] flex-col px-6 py-8 lg:px-10 lg:py-10">
         <motion.header initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }} className="text-center">
           <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-[13px] text-slate-600 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
-            Agentic AI Design Challenge · Senior Product Designer, Teradata
+            Agentic AI Design Challenge · Teradata
           </span>
           <h1 className="mt-4 text-[32px] leading-[1.15] font-semibold tracking-tight text-slate-900 md:text-[42px]">Two approaches to Tera, the incident agent</h1>
           <p className="mx-auto mt-3 max-w-[720px] text-pretty text-[16px] leading-relaxed text-slate-600">
@@ -134,6 +134,9 @@ export function Chooser({ onPick }: { onPick: (a: Pick) => void }) {
           </div>
         </div>
 
+        <footer className="mt-10 text-center text-[13px] text-slate-500 lg:mt-12">
+          Designed by <span className="font-medium text-slate-700">Abhay Singh</span> · December 2026
+        </footer>
       </div>
     </main>
   )
