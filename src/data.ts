@@ -110,7 +110,8 @@ export type Evidence = {
 // stats: what the query touched. Every query returns a small summary; the rows never leave Teradata.
 export type Query = { fn: string; sql: string; stats?: { scanned: string; returned: string; secs: number } }
 // lookup: Tera read Teradata's guidelines before writing SQL, so it uses native functions.
-export type SourceStep = { fn: string; what: string; ms: number; retried?: string; rows?: string; lookup?: boolean }
+// prep: groundwork before a query (reading a table's columns, previewing a plan). Not counted as a query.
+export type SourceStep = { fn: string; what: string; ms: number; retried?: string; rows?: string; lookup?: boolean; prep?: boolean }
 
 // Plain-language meaning of each function, for people new to Teradata.
 export const FN_INFO: Record<string, string> = {
@@ -118,18 +119,24 @@ export const FN_INFO: Record<string, string> = {
   TD_UnivariateStatistics: 'Works out the average, spread and percentiles of a column in one pass.',
   TD_GetRowsWithMissingValues: 'Finds the rows where a column is empty.',
   SQL: 'Standard SQL, run inside Teradata.',
+  EXPLAIN: 'Shows how Teradata will run a query, without running it.',
+  'HELP TABLE': 'Lists a table’s columns and their types.',
+  TD_ColumnTransformer: 'Prepares raw inputs the same way the model was trained, using its saved settings.',
+  TD_XGBoostPredict: 'Scores rows with a saved gradient-boosted model, inside the database.',
 }
 export const isNative = (fn: string) => fn.startsWith('TD_')
 
 export const SOURCE_STEPS: Record<SourceId, SourceStep[]> = {
   monitoring: [
     { fn: 'Guidelines', what: 'Looked up the native statistics functions before writing any SQL', ms: 150, lookup: true },
+    { fn: 'EXPLAIN', what: 'Previewed the plan before running it on 14.6M rows', ms: 100, prep: true },
     { fn: 'TD_UnivariateStatistics', what: 'Hourly precision vs the last 14 days', ms: 600, rows: '14.6M rows' },
     { fn: 'SQL', what: 'Traffic and server speed by hour', ms: 400, rows: '14.6M rows' },
   ],
   registry: [{ fn: 'SQL', what: 'Model version and threshold history, 30 days', ms: 300, rows: '412 rows' }],
   featureStore: [
     { fn: 'Guidelines', what: 'Looked up the native function for category drift before writing any SQL', ms: 200, lookup: true },
+    { fn: 'HELP TABLE', what: 'Read the columns of fraud.features_scored before querying it', ms: 100, prep: true },
     { fn: 'TD_CategoricalSummary', what: 'Category mix of 42 inputs, training vs this weekend', ms: 1100, rows: '18.2M rows',
       retried: 'First run used a wrong argument name. Looked up the syntax and re-ran it.' },
     { fn: 'TD_GetRowsWithMissingValues', what: 'Rows missing merchant category', ms: 800, rows: '5.6M rows' },
@@ -198,6 +205,46 @@ GROUP BY 1;`, stats: { scanned: '14.6M', returned: '12', secs: 1.6 } },
 FROM ref.merchants
 WHERE joined_for_promo = 'Y' AND joined_at >= DATE '2026-12-04';`, stats: { scanned: '1.2M', returned: '1', secs: 0.3 } },
 } satisfies Record<string, Query>
+
+// How a fix was estimated: replay the last 56 hours of recorded traffic through the model, inside Teradata.
+// The inputs are prepared with the model's saved fit tables, then scored with its saved model table.
+const replaySql = (what: string, input: string, threshold: string) => `-- Replay: ${what}
+WITH replay_input AS (
+${input}
+),
+prepared AS (
+  SELECT * FROM TD_ColumnTransformer (
+    ON replay_input AS InputTable
+    ON fraud.fit_onehot_v42 AS OneHotEncodingFitTable DIMENSION
+    ON fraud.fit_scale_v42 AS ScaleFitTable DIMENSION
+  ) AS p
+),
+scored AS (
+  SELECT * FROM TD_XGBoostPredict (
+    ON prepared AS InputTable PARTITION BY ANY
+    ON fraud.model_fraud_v42 AS ModelTable DIMENSION
+    USING IDColumn ('txn_id') Accumulate ('label') OutputProb ('true') Responses ('1')
+  ) AS s
+)
+SELECT SUM(CASE WHEN prob_1 >= ${threshold} AND label = 1 THEN 1 ELSE 0 END) * 100.0
+         / NULLIF(SUM(CASE WHEN prob_1 >= ${threshold} THEN 1 ELSE 0 END), 0) AS est_precision,
+       SUM(CASE WHEN prob_1 >= ${threshold} AND label = 1 THEN 1 ELSE 0 END) * 100.0
+         / NULLIF(SUM(label), 0) AS est_fraud_caught
+FROM scored;`
+const replayStats = { scanned: '2.8M', returned: '1', secs: 6.2 }
+const RECORDED = `  SELECT * FROM fraud.features_scored
+  WHERE score_ts >= TIMESTAMP '2026-12-04 20:30:00'   -- Sat 02:00 IST onwards`
+
+export const REPLAY: Partial<Record<OptionId, Query>> = {
+  revert: { fn: 'TD_XGBoostPredict', stats: replayStats, sql: replaySql('the last 56 hours, as if pipeline v3.8 had stayed live',
+`  SELECT f.txn_id, f.label, f.txn_amount_zscore, f.velocity_1h, /* …the other 40 inputs… */
+         m.merchant_category                       -- re-mapped with the v3.8 code list
+  FROM fraud.features_scored f
+  JOIN ref.merchant_map_v38 m ON m.mcc_code = f.mcc_code
+  WHERE f.score_ts >= TIMESTAMP '2026-12-04 20:30:00'`, '0.72') },
+  threshold: { fn: 'TD_XGBoostPredict', stats: replayStats, sql: replaySql('the last 56 hours at a threshold of 0.78', RECORDED, '0.78') },
+  restoreThreshold: { fn: 'TD_XGBoostPredict', stats: replayStats, sql: replaySql('the last 56 hours without the 0.68 override (threshold 0.72)', RECORDED, '0.72') },
+}
 
 // The follow-up Tera drafts: turn this investigation's key check into a standing one.
 export const SCHEDULED_CHECK: Query = { fn: 'SQL', sql: `-- 1. A reusable view: share of merchant categories missing in the last hour

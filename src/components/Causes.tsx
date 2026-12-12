@@ -238,10 +238,23 @@ export function Coverage({ s, bare }: { s: Scenario; bare?: boolean }) {
         </li>
       </ul>
       <p className={cx('flex items-start gap-2 pb-1 text-[13px] leading-snug text-muted-foreground', bare ? 'px-1' : 'px-5 pb-4')}>
-        <Database size={13} className="mt-px shrink-0" />All checks ran inside Teradata. No data was extracted.
+        <Database size={13} className="mt-px shrink-0" />{scannedLine(s)}
       </p>
     </Card></div>
   )
+}
+
+// How much Teradata read for this investigation, against what came back to Tera: only summaries.
+const ROWS_UNIT: Record<string, number> = { K: 1e3, M: 1e6 }
+function scannedLine(s: Scenario) {
+  const total = SOURCE_ORDER.filter(id => s.sources[id] === 'done')
+    .flatMap(id => SOURCE_STEPS[id])
+    .reduce((n, x) => {
+      const m = x.rows?.match(/([\d.]+)([KM]?)/)
+      return m ? n + parseFloat(m[1]) * (ROWS_UNIT[m[2]] ?? 1) : n
+    }, 0)
+  if (!total) return 'Every check runs inside Teradata. Only summaries come back.'
+  return `Teradata scanned ${(total / 1e6).toFixed(1)}M rows on Tera’s read-only connection. Only summaries came back; no customer rows left it.`
 }
 
 function SourceRow({ id, st }: { id: SourceId; st: SourceStatus }) {
@@ -258,7 +271,7 @@ function SourceRow({ id, st }: { id: SourceId; st: SourceStatus }) {
           {st === 'timeout' ? 'Didn’t respond, so it’s left out' : st === 'denied' ? 'No access, so it’s left out' : SCOPE[id]}
         </div>
       </div>
-      {canOpen && <span className="hidden shrink-0 text-[12.5px] text-muted-foreground tabular-nums sm:inline">{steps.filter(x => !x.lookup).length} {steps.filter(x => !x.lookup).length === 1 ? 'query' : 'queries'}</span>}
+      {canOpen && <span className="hidden shrink-0 text-[12.5px] text-muted-foreground tabular-nums sm:inline">{steps.filter(x => !x.lookup && !x.prep).length} {steps.filter(x => !x.lookup && !x.prep).length === 1 ? 'query' : 'queries'}</span>}
       {st === 'done' && <CheckCircle2 size={15} className="shrink-0 text-ok" aria-label="Read" />}
       {(st === 'running' || st === 'queued') && <Loader2 size={15} className="shrink-0 animate-spin text-agent" aria-label="Reading" />}
       {st === 'timeout' && <Clock3 size={15} className="shrink-0 text-warn" aria-label="Didn’t respond" />}
@@ -281,7 +294,7 @@ function SourceRow({ id, st }: { id: SourceId; st: SourceStatus }) {
                   {x.lookup
                     ? <span className="inline-flex h-5 items-center gap-1 rounded-md bg-info-soft px-1.5 text-[12px] text-info"><BookOpen size={13} />Guidelines</span>
                     : <FnChip fn={x.fn} />}
-                  <span className={x.lookup ? 'text-muted-foreground' : 'text-ink2'}>{x.what}</span>
+                  <span className={x.lookup || x.prep ? 'text-muted-foreground' : 'text-ink2'}>{x.what}</span>
                   <span className="ml-auto text-faint tabular-nums">{x.rows && <>{x.rows} · </>}{(x.ms / 1000).toFixed(1)} s</span>
                 </div>
                 {x.retried && (

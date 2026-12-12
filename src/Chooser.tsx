@@ -202,5 +202,5 @@ function Approach({ id, n, delay, hover, onHover, onPick, icon: Icon, title, led
 
 // The console's own logo (the one in its sidebar and alert email), in the console's accent.
 function ConsoleLogo({ className, style }: { className?: string; style?: CSSProperties }) {
-  return <span className={className} style={style}><PlatformMark size={28} className="text-current" /></span>
+  return <span className={`${className ?? ''} grid !size-[30px] place-items-center`} style={style}><PlatformMark size={30} className="text-current" /></span>
 }

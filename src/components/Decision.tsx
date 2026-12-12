@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { AlertTriangle, ChevronDown, CheckCircle2, Clock, GitCompare, Undo2, Users } from 'lucide-react'
-import { BASE_RECALL } from '../data'
+import { BASE_RECALL, REPLAY } from '../data'
+import { QueryBlock } from './Query'
 import type { Scenario } from '../engine'
 import { OptionsCompare } from './charts'
 import { EXPAND, Expand, Button, Card, CardHeader, cx } from '../ui'
@@ -20,6 +21,7 @@ export function DecisionRoom({ s }: { s: Scenario }) {
         <CardHeader icon={<GitCompare size={15} />} title="Fix options"
           subtitle="Each option was tested by replaying the last 56 hours of real traffic. Numbers with ≈ are estimated by Tera; the rest are measured in Teradata." />
         <OptionsCompare options={s.options} chosen={chosen.id} recommended={s.recommended} disabled={locked} onChoose={id => s.setChosen(id as typeof s.chosen)} />
+        <ReplayQuery id={chosen.id} />
       </Card>
 
       <Card className="flex flex-col @4xl:sticky @4xl:top-4">
@@ -45,6 +47,24 @@ export function DecisionRoom({ s }: { s: Scenario }) {
           </div>
         )}
       </Card>
+    </div>
+  )
+}
+
+// The query behind the selected option's estimate. Options with nothing to replay (wait, retrain) show nothing.
+function ReplayQuery({ id }: { id: keyof typeof REPLAY }) {
+  const [open, setOpen] = useState(false)
+  const q = REPLAY[id]
+  if (!q) return null
+  return (
+    <div className="border-t px-5 py-3">
+      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
+        className="flex items-center gap-1.5 text-[13.5px] font-medium text-primary hover:underline">
+        See the replay query<ChevronDown size={14} className={cx('transition-transform', open && 'rotate-180')} aria-hidden />
+      </button>
+      <AnimatePresence initial={false}>
+        {open && <motion.div {...EXPAND} className="overflow-hidden"><QueryBlock q={q} file={`INC-2041-replay-${id}.sql`} className="mt-2.5" /></motion.div>}
+      </AnimatePresence>
     </div>
   )
 }
