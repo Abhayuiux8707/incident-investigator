@@ -18,7 +18,7 @@ function GmailLogo() {
 type Msg = { id: string; from: string; subject: string; snippet: string; time: string; unread?: boolean; label?: string; alert?: boolean }
 const MSGS: Msg[] = [
   { id: 'alert', from: 'Model monitoring', subject: 'INC-2041 · fraud-score-v4.2 precision dropped to 83.0%', snippet: 'High impact. Precision fell below 85% and is still falling short. Tera has started investigating…', time: '08:31', unread: true, label: 'fraud-alerts', alert: true },
-  { id: 'ops', from: 'Priya Shah (Fraud Ops)', subject: 'False positives way up since the weekend', snippet: 'Our review queue is up almost 90% since Saturday. Is something wrong with the model?', time: '08:12', unread: true },
+  { id: 'ops', from: 'Priya Shah (Fraud Ops)', subject: 'False positives way up since the weekend', snippet: 'False alerts in our review queue have doubled since Saturday. Is something wrong with the model?', time: '08:12', unread: true },
   { id: 'cal', from: 'Calendar', subject: 'Updated: Model review moved to 11:00', snippet: 'Model review · Mon 11:00–11:30 · Room 4B', time: '07:50' },
   { id: 'ravi', from: 'Ravi Menon', subject: 'Re: merchant_features_daily v3.9 rollout', snippet: 'Rolled out Saturday 02:00 with the new taxonomy provider. Shout if anything looks off.', time: 'Sat' },
   { id: 'exp', from: 'Experiment tracker', subject: 'churn-v8 sweep finished: 24 runs', snippet: 'Best run: auc 0.874 (lr 0.05, depth 8). Compare runs in the tracker.', time: 'Sun' },
@@ -183,8 +183,8 @@ export function MailScreen({ onOpenIncident, openLabel = 'Open incident' }: { on
 function AlertBody({ onOpen, label }: { onOpen: () => void; label: string }) {
   const rows: [string, string, string][] = [
     ['Precision', '83.0%', 'was 91.1% · alert below 85%'],
-    ['Good transactions flagged', '~1,900 a day', 'Fraud Ops reviews up 89%'],
-    ['Fraud caught', '78.4%', 'unchanged'],
+    ['Extra false alerts', '~1,900 a day', 'more than double the usual'],
+    ['Fraud caught', '78.4%', 'unchanged (early estimate)'],
     ['Started', 'Sat 02:10 IST', 'about 55 hours ago'],
   ]
   return (

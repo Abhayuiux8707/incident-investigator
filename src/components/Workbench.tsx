@@ -11,7 +11,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 type Result = { cols: string[]; rows: (string | number)[][]; note?: string; scanned: string; secs: number }
 const RESULTS: Record<string, Result> = {
   onset: { cols: ['hr', 'precision'], rows: [['Sat 00:00', 0.912], ['Sat 01:00', 0.909], ['Sat 02:00', 0.871], ['Sat 03:00', 0.836], ['Sat 04:00', 0.829], ['…', '…']], note: 'Precision falls in the hour after 02:00 and stays down.', scanned: '14.6M', secs: 1.8 },
-  psi: { cols: ['merchant_category', 'weekend_share', 'training_share'], rows: [['grocery', '18.2%', '18.9%'], ['travel', '6.1%', '6.4%'], ['electronics', '9.8%', '10.1%'], ['(missing)', '31.0%', '0.2%'], ['…', '…', '…']], note: 'Only merchant_category moved: drift (PSI) 0.41. 41 other inputs are stable.', scanned: '18.2M', secs: 4.1 },
+  psi: { cols: ['merchant_category', 'weekend_share', 'training_share'], rows: [['grocery', '13.1%', '18.9%'], ['travel', '4.4%', '6.4%'], ['electronics', '7.0%', '10.1%'], ['(missing)', '31.0%', '0.4%'], ['…', '…', '…']], note: 'Only merchant_category moved: drift (PSI) 1.44. 41 other inputs are stable.', scanned: '18.2M', secs: 4.1 },
   pipeDeploy: { cols: ['event_ts', 'job_name', 'version', 'level', 'message'], rows: [['Sat 02:00', 'merchant_features_daily', 'v3.9', 'INFO', 'Deploy started'], ['Sat 02:04', 'merchant_features_daily', 'v3.9', 'WARN', '14,203 merchant codes not recognised'], ['Sat 02:06', 'merchant_features_daily', 'v3.9', 'INFO', 'Backfill complete']], scanned: '2.1K', secs: 0.4 },
   flagRate: { cols: ['merchant_type', 'flags_per_1000'], rows: [['new merchant', 41.8], ['existing', 6.2]], scanned: '14.6M', secs: 1.6 },
   registryNoChange: { cols: ['model_id', 'version', 'threshold', 'changed_at', 'changed_by'], rows: [], note: 'No rows: the model and its threshold did not change in 30 days.', scanned: '412', secs: 0.2 },
@@ -22,7 +22,7 @@ SELECT DATE_TRUNC('hour', score_ts) AS hr,
 FROM fraud.features_scored
 WHERE score_ts >= TIMESTAMP '2026-12-04 18:30:00'
 GROUP BY 1 ORDER BY 1;`
-const MISSING: Result = { cols: ['hr', 'missing_share'], rows: [['Sat 01:00', '0.2%'], ['Sat 02:00', '18.6%'], ['Sat 03:00', '31.0%'], ['Mon 08:00', '31.1%']], note: 'Missing categories jump at 02:00, the minute the pipeline update landed.', scanned: '18.2M', secs: 1.4 }
+const MISSING: Result = { cols: ['hr', 'missing_share'], rows: [['Sat 01:00', '0.4%'], ['Sat 02:00', '18.6%'], ['Sat 03:00', '31.0%'], ['Mon 08:00', '31.1%']], note: 'Missing categories jump at 02:00, the minute the pipeline update landed.', scanned: '18.2M', secs: 1.4 }
 const resultFor = (sql: string): Result => {
   if (sql.includes('missing_share')) return MISSING
   const hit = (Object.keys(RESULTS) as (keyof typeof Q)[]).find(k => Q[k] && sql.trim() === Q[k].sql.trim())
@@ -78,7 +78,7 @@ const rowsOf = (t: string) => Math.max(1, t.split('\n').length)
 type Cell = { id: number; kind: 'md' | 'sql' | 'py'; src: string; out?: ReactNode; n?: number; running?: boolean; typing?: boolean }
 const PY_OUT: Record<string, string> = {
   connect: 'Connected to Teradata Vantage · database fraud',
-  missing: 'hr          missing_merchant_category\nSat 01:00   0.2%\nSat 02:00   18.6%\nSat 03:00   31.0%\nSat 04:00   31.1%',
+  missing: 'hr          missing_merchant_category\nSat 01:00   0.4%\nSat 02:00   18.6%\nSat 03:00   31.0%\nSat 04:00   31.1%',
 }
 const START: Cell[] = [
   { id: 1, kind: 'md', src: '# INC-2041 · Precision drop on fraud-score-v4.2\nEvery query Tera ran. Edit any cell and run it again.' },

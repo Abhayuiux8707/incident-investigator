@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ACCEPT_OPTION, CAUSE_META, causesFor, OPTIONS, RESTORE_OPTION, SOURCE_ORDER, SOURCES, SPOTS, hourToDate,
+  ACCEPT_OPTION, CAUSE_META, causesFor, MIN_REASON, OPTIONS, RESTORE_OPTION, SOURCE_ORDER, SOURCES, SPOTS, hourToDate,
   type Cause, type CauseId, type OptionId, type RemediationOption, type SourceId, type SourceStatus, type SpotId, type Variant,
 } from './data'
 
@@ -50,7 +50,9 @@ export function useScenario() {
   const [clock, setClock] = useState(0)
   const [chosen, setChosen] = useState<OptionId | null>(null)
   const [approved, setApproved] = useState<{ option: RemediationOption; rationale: string; overrode: boolean }[]>([])
-  const [approvalOpen, setApprovalOpen] = useState(false)
+  const [approvalOpen, setApprovalOpenState] = useState(false)
+  const approvalOpenRef = useRef(false)
+  const setApprovalOpen = useCallback((open: boolean) => { approvalOpenRef.current = open; setApprovalOpenState(open) }, [])
   const [exec, setExec] = useState<ExecStep[]>([])
   const [recovery, setRecovery] = useState<number[]>([])
   const [focusCause, setFocusCause] = useState<CauseId | null>(null)
@@ -260,7 +262,7 @@ export function useScenario() {
   const restart = () => { setPanelOpen(false); startInvestigation(variantRef.current) }
 
   // ------------------------------------------------------------------ actions
-  const act = useCallback((id: string, payload?: string) => {
+  const act = useCallback((id: string, payload?: string, approval?: { confirmed: boolean }) => {
     const v = variantRef.current
     const f = flagsRef.current
     if (id !== 'show') clearSpot()
@@ -426,9 +428,16 @@ export function useScenario() {
     if (id === 'approve-request') { setApprovalOpen(true); return }
     if (id === 'approve-cancel') { setApprovalOpen(false); return }
     if (id === 'approve') {
-      const opt = [...OPTIONS, RESTORE_OPTION, ACCEPT_OPTION].find(o => o.id === chosenRef.current)!
-      const rationale = payload ?? ''
-      const overrode = opt.id !== recommendedRef.current
+      // The gate lives here, not only in the disabled button: whatever triggers this action,
+      // nothing runs unless the approval is open, confirmed, and explained when it overrides Tera.
+      const opt = [...OPTIONS, RESTORE_OPTION, ACCEPT_OPTION].find(o => o.id === chosenRef.current)
+      const rationale = (payload ?? '').trim()
+      const overrode = opt?.id !== recommendedRef.current
+      const refused = !opt || !approvalOpenRef.current ? 'no open approval request'
+        : approval?.confirmed !== true ? 'the change was not confirmed'
+          : overrode && rationale.length < MIN_REASON ? 'a reason is required when overriding the recommendation'
+            : null
+      if (!opt || refused) { log('System', `Approval refused: ${refused}. Nothing was changed.`, 'note'); return }
       setApprovalOpen(false); tick(2)
       setApproved(a => [...a, { option: opt, rationale, overrode }])
       say({ role: 'user', text: `Approved: ${opt.title}.${rationale ? ` ${rationale}` : ''}` })
@@ -469,7 +478,7 @@ export function useScenario() {
       later(900, () => {
         if (/model|version|threshold/.test(q)) { say({ role: 'agent', text: 'The model registry shows the model unchanged since 12 Nov, with the threshold at 0.72. That’s why I ruled out a model change.', bullets: [{ t: 'Show me where that is in the evidence', spot: 'matrix' }] }); show('matrix') }
         else if (/confiden|sure|why|percent|%/.test(q)) { say({ role: 'agent', text: 'My confidence is how much of the evidence supports each cause, compared with the others. Here’s how each piece of evidence moved it.' }); show('breakdown') }
-        else if (/feature|drift|psi|input/.test(q)) { say({ role: 'agent', text: 'Only 1 of the model’s 42 inputs changed: merchant category, with a drift score of 0.41.' }); show('drift') }
+        else if (/feature|drift|psi|input/.test(q)) { say({ role: 'agent', text: 'Only 1 of the model’s 42 inputs changed: merchant category, with a drift score of 1.44.' }); show('drift') }
         else if (/when|time|onset|start/.test(q)) { say({ role: 'agent', text: 'The drop starts on Saturday at 02:10, ten minutes after the pipeline update.' }); show('onset-gap') }
         else say({ role: 'agent', text: 'I can answer questions about this investigation. In this prototype my replies are scripted, so try asking about timing, the data, the model, the server upgrade, the promotion, or how sure I am.' })
       })

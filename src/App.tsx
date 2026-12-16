@@ -482,8 +482,8 @@ function OpeningScreen() {
 function Situation({ s, tz }: { s: Scenario; tz: TZ }) {
   const kpis: { k: string; v: string; sub: string; tone?: 'bad' }[] = [
     { k: 'Precision', v: '83.0%', sub: 'Down from 91.1%', tone: 'bad' },
-    { k: 'Good transactions flagged', v: '~1,900 a day', sub: 'Fraud Ops reviews up 89%' },
-    { k: 'Fraud caught', v: `${BASE_RECALL}%`, sub: 'Unchanged' },
+    { k: 'Extra false alerts', v: '~1,900 a day', sub: 'More than double the usual' },
+    { k: 'Fraud caught', v: `${BASE_RECALL}%`, sub: 'Unchanged (early estimate)' },
     { k: 'Started', v: s.revealed ? fmt(hourToDate(14.17), tz) : 'Finding…', sub: '55 hours ago, ongoing' },
   ]
   return (

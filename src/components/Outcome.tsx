@@ -71,7 +71,7 @@ export function Resolution({ s, tz }: { s: Scenario; tz: TZ }) {
       </Card>
 
       <dl className="grid grid-cols-1 gap-4 @3xl:grid-cols-3">
-        <Big icon={<Clock3 />} k="Alert to decision" v={`${minutes} min`} sub="Usually about 4 hours, across 4 tools" />
+        <Big icon={<Clock3 />} k="Opened to decision" v={`${minutes} min`} sub="Usually about half a day, across 5 tools" />
         <Big icon={<Database />} k="Sources checked" v={`${readCount} of ${SOURCE_ORDER.length}`} sub={s.flags.context ? 'Read-only, plus your input' : 'All read-only'} />
         <Big icon={<UserCheck />} k="Your decisions" v={`${decisionCount}`} sub={decisions.join(' · ').replace(/^./, c => c.toUpperCase())} />
       </dl>

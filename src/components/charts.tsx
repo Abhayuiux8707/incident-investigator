@@ -26,11 +26,11 @@ export function DriftBars({ ready }: { ready: boolean }) {
   const data = FEATURE_DRIFT.map(f => ({ name: f.name, psi: ready ? f.psi : 0.004, hot: f.psi > 0.25 }))
   return (
     <ChartContainer config={driftConfig} className="aspect-auto h-[200px] w-full"
-      aria-label="Only merchant category changed (drift 0.41). The other 41 inputs stayed below 0.10.">
-      <BarChart data={data} margin={{ top: 18, right: 4, left: 0, bottom: 0 }} barCategoryGap="18%" accessibilityLayer>
+      aria-label="Only merchant category changed (drift 1.44). The other 41 inputs stayed below 0.10.">
+      <BarChart data={data} margin={{ top: 18, right: 4, left: 0, bottom: 8 }} barCategoryGap="18%" accessibilityLayer>
         <CartesianGrid vertical={false} />
         <XAxis dataKey="name" hide />
-        <YAxis width={42} domain={[0, 0.45]} ticks={[0, 0.1, 0.25, 0.4]} interval={0} {...tickProps} tickFormatter={v => (v === 0 ? '0' : v.toFixed(2))} />
+        <YAxis width={42} domain={[0, 1.6]} ticks={[0, 0.25, 0.8, 1.6]} interval={0} {...tickProps} tickFormatter={v => (v === 0 ? '0' : v.toFixed(2))} />
         <ReferenceLine y={0.25} stroke="var(--bad)" strokeOpacity={0.5} strokeDasharray="3 4"
           label={{ value: 'Big change above 0.25', position: 'insideTopRight', offset: 6, className: 'fill-muted-foreground text-[12px]' }} />
         {ready && (
@@ -52,7 +52,7 @@ export function DriftBars({ ready }: { ready: boolean }) {
               return (
                 <g className="pointer-events-none">
                   <line x1={lx} x2={lx + 14} y1={y + 4} y2={y + 4} stroke="var(--muted-foreground)" strokeOpacity={0.6} />
-                  <text x={lx + 20} y={y + 8} className="fill-foreground text-[13px] font-semibold">Merchant category <tspan className="fill-muted-foreground font-normal">· 0.41</tspan></text>
+                  <text x={lx + 20} y={y + 8} className="fill-foreground text-[13px] font-semibold">Merchant category <tspan className="fill-muted-foreground font-normal">· 1.44</tspan></text>
                   <text x={lx + 20} y={y + 24} className="fill-muted-foreground text-[12px]">The other 41 inputs all stayed below 0.10</text>
                 </g>
               )

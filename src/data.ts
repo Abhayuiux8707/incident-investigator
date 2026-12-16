@@ -24,7 +24,7 @@ export const SOURCES: Record<SourceId, { name: string; query: string; result: st
   featureStore: {
     name: 'Feature store',
     query: 'How much each model input changed since training',
-    result: 'Only merchant category changed (drift 0.41) · 41 other inputs stable',
+    result: 'Only merchant category changed (drift 1.44) · 41 other inputs stable',
     ms: 2300,
   },
   pipelineLogs: {
@@ -283,16 +283,16 @@ const E = {
     source: 'pipelineLogs', finding: 'Update v3.9 went live Sat 02:00 with a new list of merchant codes', direction: 'supports', weight: 0.9,
     detail: { kind: 'log', lines: [
       '2026-12-04T20:30:02Z INFO  deploy merchant_features_daily v3.9 (taxonomy=mcc-v5)',
-      '2026-12-04T20:41:17Z WARN  14,203 merchant codes unmapped → UNKNOWN',
-      '2026-12-04T20:41:17Z WARN  mapping coverage 69.1% (expected ≥ 99%)',
+      '2026-12-04T20:34:17Z WARN  14,203 merchant codes unmapped → UNKNOWN',
+      '2026-12-04T20:34:17Z WARN  mapping coverage 69.1% (expected ≥ 99%)',
     ] },
   },
   psi: {
     q: Q.psi,
-    source: 'featureStore', finding: 'Merchant category changed sharply (drift 0.41). Missing categories went from 0.4% to 31%', direction: 'supports', weight: 0.85,
+    source: 'featureStore', finding: 'Merchant category changed sharply (drift 1.44). Missing categories went from 0.4% to 31%', direction: 'supports', weight: 0.85,
     detail: { kind: 'table', lines: [
       'feature                 PSI    status',
-      'merchant_category       0.41   severe',
+      'merchant_category       1.44   severe',
       'txn_amount_zscore       0.07   stable',
       'distance_from_home      0.04   stable',
       'velocity_1h             0.06   stable',
@@ -400,10 +400,10 @@ export function causesFor(variantIn: Variant, f: CauseFlags): Cause[] {
       { ...mk('pipeline', 'supported', 88, 'The 02:00 update moved merchant data to the new taxonomy on purpose. Retired codes show as missing until model v4.3, trained on the new taxonomy, ships on Wednesday. Fraud Ops approved this dip in change CHG-3318.',
         [{ ...E.pipeDeploy, finding: 'Update v3.9 went live Sat 02:00 as planned in change CHG-3318', detail: { kind: 'log', lines: [
             '2026-12-04T20:30:02Z INFO  deploy merchant_features_daily v3.9 (taxonomy=mcc-v5) · change CHG-3318',
-            '2026-12-04T20:41:17Z INFO  14,203 legacy merchant codes retired → UNKNOWN (planned, see CHG-3318)',
+            '2026-12-04T20:34:17Z INFO  14,203 legacy merchant codes retired → UNKNOWN (planned, see CHG-3318)',
           ] } },
          { source: 'pipelineLogs', finding: 'CHG-3318, approved by Fraud Ops on 2 Dec: precision expected to dip to about 83% until v4.3 ships Wed', direction: 'supports', weight: 0.9,
-           detail: { kind: 'text', lines: ['Change CHG-3318 · Merchant taxonomy migration (mcc-v5)', 'Approved: Fraud Operations, 2 Dec', 'Expected impact: precision 82–84% until fraud-score-v4.3 ships Wed 11 Dec', 'Floor: alert the owner if precision falls below 82%'] } },
+           detail: { kind: 'text', lines: ['Change CHG-3318 · Merchant taxonomy migration (mcc-v5)', 'Approved: Fraud Operations, 2 Dec', 'Expected impact: precision 82–84% until fraud-score-v4.3 ships Wed 9 Dec', 'Floor: alert the owner if precision falls below 82%'] } },
          E.psi],
         'If precision falls below the 82% floor agreed in CHG-3318, or the dip lasts past Wednesday, this is no longer what was planned.'),
         title: 'Planned merchant taxonomy migration (v3.9)' },
@@ -415,24 +415,25 @@ export function causesFor(variantIn: Variant, f: CauseFlags): Cause[] {
   }
 
   const infraNotChecked = variant === 'partial'
+  // The causes always add up to 100%: when one falls, its share moves to the others.
   return [
-    mk('pipeline', 'supported', ctx ? 78 : 72, 'The update couldn’t recognise many new merchant codes, so 31% of transactions now have no merchant category. The model learned that a missing category often means fraud, so it flags these transactions.',
+    mk('pipeline', 'supported', ctx ? 78 : infraChallenged ? (infraNotChecked ? 74 : 76) : 72, 'The update couldn’t recognise many new merchant codes, so 31% of transactions now have no merchant category. The model learned that a missing category often means fraud, so it flags these transactions.',
       [E.pipeDeploy, E.psi, E.onset],
       'If undoing the update doesn’t bring missing categories below 1% and precision above 89% within 2 hours, this is wrong.'),
-    mk('promotion', 'partial', ctx ? 15 : 12, ctx
+    mk('promotion', 'partial', ctx ? 15 : infraChallenged ? 13 : 12, ctx
       ? 'Confirmed by you. It explains about 1 point of the drop, through a real change in how people spent.'
       : 'Traffic rose 22%. It could explain a small part of the drop. None of the connected sources show the promotion itself.',
       ctx ? [E.volume, E.promoDistribution, { source: 'user', finding: 'You: a weekend merchant promotion ran Fri–Sun', direction: 'supports', weight: 0.6 }]
           : [E.volume, E.promoDistribution]),
     infraNotChecked
-      ? mk('infra', infraChallenged ? 'unlikely' : 'not-checked', infraChallenged ? 6 : 9,
+      ? mk('infra', infraChallenged ? 'unlikely' : 'not-checked', ctx ? 4 : infraChallenged ? 6 : 9,
           infraChallenged ? 'Not checked directly. Server metrics look normal, and MLOps has been asked to confirm.' : 'Couldn’t check: no access to the server change log.',
           infraChallenged ? [E.infraNominal] : [])
-      : mk('infra', infraChallenged ? 'ruled-out' : 'unlikely', infraChallenged ? 4 : 9,
+      : mk('infra', infraChallenged ? 'ruled-out' : 'unlikely', ctx || infraChallenged ? 4 : 9,
           infraChallenged ? 'Checked again at your request. Server speed, errors and timeouts didn’t change.' : 'It happened the same night, but server speed and errors are normal.',
           infraChallenged ? [E.infraEvent, E.infraNominal] : [E.infraEvent, E.infraNominal]),
-    mk('label', 'ruled-out', ctx ? 3 : 5, 'Fraud labels are arriving at the normal rate.', [E.labels]),
-    mk('model', 'ruled-out', 0, 'The model and threshold haven’t changed.', [E.registryNoChange]),
+    mk('label', 'ruled-out', ctx ? 2 : 5, 'Fraud labels are arriving at the normal rate.', [E.labels]),
+    mk('model', 'ruled-out', ctx ? 1 : 2, 'The model and threshold haven’t changed.', [E.registryNoChange]),
   ]
 }
 
@@ -452,6 +453,8 @@ export type RemediationOption = {
   note: string
 }
 export const BASE_RECALL = 78.4
+// Choosing a fix Tera didn't recommend needs at least this many characters of reason.
+export const MIN_REASON = 8
 
 export const OPTIONS: RemediationOption[] = [
   { id: 'revert', title: 'Undo the pipeline update', action: 'Roll the merchant pipeline back to v3.8 and rebuild the last 56 hours of merchant data',
@@ -573,7 +576,7 @@ const FEATURE_NAMES = [
   '3ds_result', 'wallet_type',
 ]
 export const FEATURE_DRIFT: { name: string; psi: number }[] = [
-  { name: 'merchant_category', psi: 0.41 },
+  { name: 'merchant_category', psi: 1.44 },
   ...FEATURE_NAMES.map((name, i) => ({ name, psi: +(0.085 - i * 0.0019 + Math.abs(Math.sin(i * 2.3)) * 0.012).toFixed(3) })),
 ].sort((a, b) => b.psi - a.psi)
 

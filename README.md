@@ -338,7 +338,7 @@ erDiagram
 
 ## 9. Failure states
 
-For an agent, the failure states are the product. Each state is triggered by data, not scripted. You can switch between them from the **Prototype** pill at the bottom-left of the console.
+For an agent, the failure states are the product. In this prototype each state is a prepared scenario. You can switch between them from **Demo scenarios** in the left rail of the console.
 
 | State | Trigger | What Tera does | Problem it solves |
 |---|---|---|---|
@@ -466,19 +466,19 @@ flowchart LR
 | 5 Test | All six scenarios re-run after each change | Browser automation |
 | 6 Review | Simplify copy, remove what does not help | Designer |
 
-### Example: AI-generated code bypassed the approval gate
+### Example: the approval rule lived only in the button
 
-- **Problem.** In testing, pressing Enter in the approval form ran the production change without the "This changes production" confirmation.
-- **Root cause.** The AI had disabled the Approve button but left the form's submit handler unguarded. The rule lived in the UI, not in the action.
-- **My prompt.** "Enforce approval in the action, not the button. Reject approve() unless confirmed is true. Test click, Enter and keyboard."
-- **Fix.**
+- **Problem.** A review of the finished code showed that nothing stopped an unconfirmed change except a disabled Approve button. The action that runs the change did not check the confirmation itself.
+- **Root cause.** The AI-generated code put the rule in the interface. Any other path to the same action would have skipped it.
+- **Fix.** The action now refuses to run unless an approval request is open, the person confirmed it, and a reason is given when they override Tera. A refusal is written to the audit log.
   ```ts
-  if (!confirmed) return;
-  audit.log('approve');
+  approval?.confirmed !== true ? 'the change was not confirmed' : ...
+  if (refused) { log('System', `Approval refused: ${refused}. Nothing was changed.`); return }
   ```
-  The Enter and keyboard paths were added to the six-scenario test run.
 
-The approval gate is a promise the interface makes to the user, so I treated a bug in it as a UX failure, not only a code bug.
+This is still a front-end prototype. In production the same check belongs on the server, in the change service.
+
+The approval gate is a promise the interface makes to the user, so I treat a gap in it as a UX failure, not only a code issue.
 
 ---
 
@@ -488,7 +488,7 @@ The approval gate is a promise the interface makes to the user, so I treated a b
 |---|---|
 | All data, source queries and results | The interaction model, states and approval gating |
 | Tera's reasoning and replies (scripted, deterministic) | The audit log structure |
-| Free-text input (keyword-routed replies; no LLM is called) | Keyboard and screen-reader support (hold-to-approve works with Space) |
+| Free-text input (keyword-routed replies; no LLM is called) | Keyboard and screen-reader support (designed for; not formally audited) |
 | Ravi's reply, the change and the recovery | Reduced motion, light and dark themes, IST/UTC toggle |
 
 Every check Tera "runs" is written as a real Teradata query (in-database functions such as `TD_CategoricalSummary`, or plain SQL), and each one can be opened, copied or downloaded as `.sql`.

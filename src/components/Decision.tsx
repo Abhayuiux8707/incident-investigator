@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { AlertTriangle, ChevronDown, CheckCircle2, Clock, GitCompare, Undo2, Users } from 'lucide-react'
-import { BASE_RECALL, REPLAY } from '../data'
+import { BASE_RECALL, MIN_REASON, REPLAY } from '../data'
 import { QueryBlock } from './Query'
 import type { Scenario } from '../engine'
 import { OptionsCompare } from './charts'
@@ -89,7 +89,7 @@ export function ApprovalSheet({ s }: { s: Scenario }) {
   const [ack, setAck] = useState(false)
   const [notify, setNotify] = useState(true)
   const confirmed = noop || ack
-  const needsReason = overriding && rationale.trim().length < 8
+  const needsReason = overriding && rationale.trim().length < MIN_REASON
   const ready = confirmed && !needsReason
 
   useEffect(() => { if (s.approvalOpen) { setRationale(''); setAck(false); setPlan(false) } }, [s.approvalOpen])
@@ -111,8 +111,8 @@ export function ApprovalSheet({ s }: { s: Scenario }) {
           <div className="grid grid-cols-3 divide-x rounded-lg border">
             {noop ? <>
               <Stat k="Precision" v="83.0%" sub={planned ? 'As planned until Wed' : 'Stays at today’s level'} />
-              <Stat k="Fraud caught" v={`${BASE_RECALL}%`} sub="Unchanged" />
-              {planned ? <Stat k="Risk" v="Low" sub="Agreed in CHG-3318" /> : <Stat k="Risk" v="High" sub="1,900 false flags a day" />}
+              <Stat k="Fraud caught" v={`${BASE_RECALL}%`} sub="Unchanged (early estimate)" />
+              {planned ? <Stat k="Risk" v="Low" sub="Agreed in CHG-3318" /> : <Stat k="Risk" v="High" sub="1,900 extra false flags a day" />}
             </> : <>
               <Stat k="Precision" v={`≈${o.precision.toFixed(1)}%`} sub="Today 83.0%" good />
               <Stat k="Fraud caught" v={`≈${o.recall.toFixed(1)}%`} sub={`Usually ${BASE_RECALL}%`} />
@@ -171,7 +171,7 @@ export function ApprovalSheet({ s }: { s: Scenario }) {
         <DialogFooter className="items-center border-t px-6 py-4">
           {!ready && <span className="mr-auto text-[13px] text-muted-foreground">{needsReason ? 'Add a reason to continue' : 'Tick the box above to approve'}</span>}
           <Button onClick={() => s.act('approve-cancel')}>Cancel</Button>
-          <Button variant="primary" disabled={!ready} onClick={() => s.act('approve', rationale.trim())}>{noop ? 'Confirm' : 'Approve'}</Button>
+          <Button variant="primary" disabled={!ready} onClick={() => s.act('approve', rationale.trim(), { confirmed })}>{noop ? 'Confirm' : 'Approve'}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
